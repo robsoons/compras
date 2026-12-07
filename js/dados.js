@@ -92,13 +92,13 @@ async function nuvem() {
     // Só as listas das quais a pessoa participa (o administrador enxerga todas,
     // mas aqui mostramos só as dele).
     async listas() {
-      const d = ok(await sb.from('listas').select('id,nome,codigo,dono,criado_em,membros!inner(user_id)').eq('membros.user_id', user.id).order('criado_em'));
+      const d = ok(await sb.from('listas').select('id,nome,codigo,dono,criado_em,icone,membros!inner(user_id)').eq('membros.user_id', user.id).order('criado_em'));
       return d.map(({ membros, ...l }) => l);
     },
     async garantirListaInicial() { ok(await sb.rpc('garantir_lista_inicial')); },
-    async listaPorId(id) { return ok(await sb.from('listas').select('id,nome,codigo,dono,criado_em').eq('id', id).single()); },
+    async listaPorId(id) { return ok(await sb.from('listas').select('id,nome,codigo,dono,criado_em,icone').eq('id', id).single()); },
     async criarLista(nome) { return ok(await sb.from('listas').insert({ nome }).select().single()); },
-    async renomearLista(id, nome) { ok(await sb.from('listas').update({ nome }).eq('id', id)); },
+    async editarLista(id, campos) { ok(await sb.from('listas').update(campos).eq('id', id)); },
     async apagarLista(id) { ok(await sb.from('listas').delete().eq('id', id)); },
     async entrarComCodigo(codigo) { return ok(await sb.rpc('entrar_na_lista', { p_codigo: codigo })); },
     async sairDaLista(id) { ok(await sb.from('membros').delete().eq('lista_id', id).eq('user_id', user.id)); },
@@ -202,7 +202,7 @@ function demo() {
       const l = { id: novoId(), nome, codigo: 'DEMO', dono: 'demo', criado_em: agora() };
       D.listas.push(l); grava(); return copia(l);
     },
-    async renomearLista(id, nome) { const l = D.listas.find((x) => x.id === id); if (l) l.nome = nome; grava(); },
+    async editarLista(id, campos) { const l = D.listas.find((x) => x.id === id); if (l) Object.assign(l, campos); grava(); },
     apagarLista,
     async entrarComCodigo() { throw new Error('Compartilhar funciona quando o site estiver ligado ao Supabase.'); },
     sairDaLista: apagarLista,

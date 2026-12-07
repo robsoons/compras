@@ -250,3 +250,11 @@ main{padding:4px 0 calc(110px + var(--safeB))}
 .sist i{width:10px;height:10px;border-radius:50%;background:var(--mute);flex:none}
 .sist.ok{color:var(--ink)}.sist.ok i{background:#1f9d55;box-shadow:0 0 0 4px rgba(31,157,85,.18)}
 .sist.erro i{background:var(--red)}
+
+/* ---------- ícones das listas ---------- */
+.lic{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-weight:400;margin-right:8px;font-size:.8em;vertical-align:.06em}
+.lrow .lic{font-size:1.05em}
+.icg{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:6px;margin-bottom:12px}
+.icb{min-height:48px;border:1.5px solid var(--line);background:var(--card);font-size:24px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.icb span{font:600 13px Barlow,sans-serif}
+.icb.on{border-color:var(--or);box-shadow:inset 0 0 0 2px var(--or);background:light-dark(#fff3e8,#2d241c)}

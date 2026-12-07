@@ -94,13 +94,13 @@ $$;
 -- Todas as listas, com o dono
 create or replace function public.admin_listas()
 returns table (id uuid, nome text, codigo text, dono uuid, dono_nome text, dono_email text,
-               membros bigint, itens bigint, criado_em timestamptz)
+               membros bigint, itens bigint, criado_em timestamptz, icone text)
 language sql stable security definer set search_path = public, auth as $$
   select l.id, l.nome, l.codigo, l.dono,
          coalesce(u.raw_user_meta_data ->> 'nome', '')::text, u.email::text,
          (select count(*) from public.membros m where m.lista_id = l.id),
          (select count(*) from public.itens i where i.lista_id = l.id),
-         l.criado_em
+         l.criado_em, l.icone
   from public.listas l
   left join auth.users u on u.id = l.dono
   where public.e_admin()

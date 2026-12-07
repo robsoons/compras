@@ -17,6 +17,7 @@ create table public.listas (
   dono       uuid not null default auth.uid() references auth.users(id) on delete cascade,
   codigo     text not null unique
              default upper(substr(md5(random()::text || clock_timestamp()::text), 1, 6)),
+  icone      text not null default '' check (char_length(icone) <= 16),  -- '' = automático, pelo nome
   criado_em  timestamptz not null default now()
 );
 

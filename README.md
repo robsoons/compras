@@ -9,7 +9,7 @@ Funciona no navegador do celular e do computador. No celular você pode "instala
 ## O que ele faz
 
 - **Conta própria:** cada pessoa entra com e-mail e senha.
-- **Várias listas:** Mercado, Farmácia, Churrasco... É só tocar no nome da lista, lá em cima.
+- **Várias listas:** Mercado, Farmácia, Churrasco... É só tocar no nome da lista, lá em cima. Cada lista ganha um ícone pelo nome (🛒 Mercado, 💊 Farmácia, 🍖 Churrasco), e dá pra escolher outro em Minhas listas.
 - **Compartilhar:** cada lista tem um código de 6 letras. Quem entra com esse código vê e marca os mesmos itens, ao vivo.
 - **Preço e total:** você digita o preço de cada item e a etiqueta amarela soma o que já está no carrinho.
 - **Deslizar e arrastar:** deslize um item para a direita para marcar e para a esquerda para apagar. Também dá pra desfazer. Pra mudar a ordem, segure os pontinhos e arraste.

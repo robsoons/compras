@@ -119,6 +119,42 @@ const icone = (x) => {
 };
 
 
+
+// Ícone de cada lista: o escolhido pela pessoa ou, se nenhum, pelo nome.
+const ICONES_LISTA = [
+  ['🛒', 'Mercado', 'mercado,supermercado,compras,compra do mes,mes,atacado,atacadao,rancho'],
+  ['💊', 'Farmácia', 'farmacia,remedio,remedios,drogaria,saude'],
+  ['🥖', 'Padaria', 'padaria,pao,paes,cafe da manha'],
+  ['🥩', 'Açougue', 'acougue,carnes'],
+  ['🍖', 'Churrasco', 'churrasco,churras,carvao'],
+  ['🥬', 'Feira', 'feira,hortifruti,sacolao,verdurao,frutas,verduras'],
+  ['🧽', 'Limpeza', 'limpeza,faxina'],
+  ['🏠', 'Casa', 'casa,lar,utilidades,cozinha'],
+  ['🍼', 'Bebê', 'bebe,nenem,enxoval,fraldas,filho,filha'],
+  ['🐾', 'Pet', 'pet,petshop,cachorro,gato,racao'],
+  ['🎉', 'Festa', 'festa,confraternizacao,reuniao'],
+  ['🎂', 'Aniversário', 'aniversario,niver,bolo'],
+  ['🎄', 'Natal', 'natal,ceia,reveillon,ano novo'],
+  ['📚', 'Escola', 'escola,material escolar,faculdade,estudos'],
+  ['🔨', 'Obra', 'obra,reforma,construcao,material de construcao,ferragem'],
+  ['🍷', 'Bebidas', 'bebidas,adega,cerveja'],
+  ['👕', 'Roupas', 'roupa,roupas,vestuario,calcados'],
+  ['💄', 'Beleza', 'beleza,cosmeticos,maquiagem,perfumaria'],
+  ['🎁', 'Presentes', 'presente,presentes,lembrancinhas'],
+  ['🏖️', 'Viagem', 'viagem,praia,ferias,acampamento'],
+  ['📝', 'Outros', ''],
+];
+const iconeLista = (l) => {
+  if (!l) return '🛒';
+  if (l.icone && ICONES_LISTA.some((x) => x[0] === l.icone)) return l.icone;
+  const n = ' ' + norm(l.nome).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const r = ICONES_LISTA
+    .flatMap(([e, , s]) => s.split(',').filter(Boolean).map((p) => [e, p]))
+    .sort((a, b) => b[1].length - a[1].length)
+    .find(([, p]) => n.includes(' ' + p + ' '));
+  return r ? r[0] : '📝';
+};
+
 // ---------- 2. Estado ----------
 const E = { user: null, listas: [], listaId: null, itens: [], membros: [], freq: [], compras: null, view: 'lista', fCat: 'Todas', unsub: null,
   admin: false, adm: null, admTab: 'usuarios' };
@@ -161,7 +197,9 @@ function render() {
 
 function renderTopo() {
   const l = listaAtual();
-  $('lNome').textContent = l ? (l.alheia ? l.nome + ' · admin' : l.nome) : 'Minhas listas';
+  $('lNome').innerHTML = l
+    ? `<span class="lic" aria-hidden="true">${iconeLista(l)}</span>${esc(l.alheia ? l.nome + ' · admin' : l.nome)}`
+    : 'Minhas listas';
   $('navAdmin').classList.toggle('hide', !E.admin);
   const it = E.itens, done = it.filter((x) => x.pego);
   const tot = done.reduce((s, x) => s + linha(x), 0), prev = it.reduce((s, x) => s + linha(x), 0);
@@ -461,10 +499,15 @@ async function salvarItemSheet() {
 function abrirListas() {
   const l = listaAtual(), dono = podeGerir(l);
   painel(`<h2 id="shT">Minhas listas</h2>
-    <div class="ll">${E.listas.map((x) => `<button class="lrow${x.id === E.listaId ? ' on' : ''}" data-l="${esc(x.id)}"><b>${esc(x.nome)}</b><small>${x.alheia ? 'Aberta como admin' : souDono(x) ? 'Sua' : 'Compartilhada com você'}</small></button>`).join('')}</div>
+    <div class="ll">${E.listas.map((x) => `<button class="lrow${x.id === E.listaId ? ' on' : ''}" data-l="${esc(x.id)}"><b><span class="lic" aria-hidden="true">${iconeLista(x)}</span>${esc(x.nome)}</b><small>${x.alheia ? 'Aberta como admin' : souDono(x) ? 'Sua' : 'Compartilhada com você'}</small></button>`).join('')}</div>
     <form class="inl" id="fNova"><input id="nlN" placeholder="Nova lista (ex.: Farmácia)" maxlength="60" aria-label="Nome da nova lista"><button class="btn pri">Criar</button></form>
     <form class="inl" id="fCod"><input id="nlC" placeholder="Código de convite" maxlength="12" autocapitalize="characters" aria-label="Código de convite"><button class="btn">Entrar</button></form>
     ${l ? `<div class="sep"></div>
+    ${dono ? `<h3>Ícone de "${esc(l.nome)}"</h3>
+    <div class="icg" role="radiogroup" aria-label="Ícone da lista">
+      <button type="button" class="icb${!l.icone ? ' on' : ''}" data-ic="" role="radio" aria-checked="${!l.icone}" title="Automático, pelo nome"><span>Auto</span></button>
+      ${ICONES_LISTA.map(([e, nome]) => `<button type="button" class="icb${l.icone === e ? ' on' : ''}" data-ic="${e}" role="radio" aria-checked="${l.icone === e}" aria-label="${esc(nome)}" title="${esc(nome)}">${e}</button>`).join('')}
+    </div>` : ''}
     <form class="inl" id="fRen"><input id="nlR" value="${esc(l.nome)}" maxlength="60" aria-label="Nome da lista atual"${dono ? '' : ' disabled'}><button class="btn"${dono ? '' : ' disabled'}>Renomear</button></form>
     <div class="pa"><button type="button" class="btn" id="shX">Fechar</button><button type="button" class="btn dan" id="lDel">${dono ? 'Apagar esta lista' : 'Sair desta lista'}</button></div>`
     : '<div class="pa"><button type="button" class="btn" id="shX">Fechar</button></div>'}`);
@@ -657,7 +700,7 @@ function listaAdminHTML() {
       ? (fUs.length ? fUs.map((u) => `<button class="urow" data-u="${esc(u.id)}"><span class="th">${esc((u.nome || u.email || '?').charAt(0).toUpperCase())}</span>
           <span><b>${esc(u.nome || 'Sem nome')}${u.admin ? '<span class="badge or">admin</span>' : ''}${u.bloqueado ? '<span class="badge red">bloqueado</span>' : ''}${u.id === E.user.id ? '<span class="badge">você</span>' : ''}</b><small>${esc(u.email)}</small><small>desde ${esc(dataBR(u.criado_em))} · ${esc(quando(u.ultimo_login))}</small></span>
           <span class="n">${esc(u.listas)}<small> ${Number(u.listas) === 1 ? 'lista' : 'listas'}</small></span></button>`).join('') : '<p class="empty">Ninguém encontrado.</p>')
-      : (fLs.length ? fLs.map((l) => `<button class="urow" data-lista="${esc(l.id)}"><span class="th">${esc((l.nome || '?').charAt(0).toUpperCase())}</span>
+      : (fLs.length ? fLs.map((l) => `<button class="urow" data-lista="${esc(l.id)}"><span class="th emo" aria-hidden="true">${iconeLista(l)}</span>
           <span><b>${esc(l.nome)}</b><small>de ${esc(l.dono_nome || l.dono_email || '—')}</small><small>${esc(l.membros)} ${Number(l.membros) === 1 ? 'pessoa' : 'pessoas'} · criada em ${esc(dataBR(l.criado_em))}</small></span>
           <span class="n">${esc(l.itens)}<small> ${Number(l.itens) === 1 ? 'item' : 'itens'}</small></span></button>`).join('') : '<p class="empty">Nenhuma lista encontrada.</p>');
 }
@@ -669,7 +712,7 @@ function abrirUsuario(u) {
     ${u.bloqueado ? '<p class="aviso">Esta conta está bloqueada e não consegue entrar no site.</p>' : ''}
     <div class="ustats"><div><small>Listas</small><b class="n">${esc(u.listas)}</b></div><div><small>Compras</small><b class="n">${esc(u.compras)}</b></div><div><small>Gasto</small><b class="n">${fmt(u.gasto)}</b></div></div>
     <h3>Listas de ${esc(u.nome || 'quem é dono')}</h3>
-    ${listas.length ? `<div class="ll">${listas.map((l) => `<button class="lrow" data-abre="${esc(l.id)}"><b>${esc(l.nome)}</b><small>${esc(l.itens)} itens · abrir</small></button>`).join('')}</div>` : '<p class="note">Nenhuma lista.</p>'}
+    ${listas.length ? `<div class="ll">${listas.map((l) => `<button class="lrow" data-abre="${esc(l.id)}"><b><span class="lic" aria-hidden="true">${iconeLista(l)}</span>${esc(l.nome)}</b><small>${esc(l.itens)} itens · abrir</small></button>`).join('')}</div>` : '<p class="note">Nenhuma lista.</p>'}
     <div class="pa">
       <button type="button" class="btn" id="shX">Fechar</button>
       ${eu || u.admin ? '' : `<button type="button" class="btn" id="uBloq" data-u="${esc(u.id)}">${u.bloqueado ? 'Desbloquear' : 'Bloquear'}</button>
@@ -847,6 +890,20 @@ const pn = $('pn');
 pn.addEventListener('click', async (e) => {
   const lr = e.target.closest('[data-l]');
   if (lr) { fecha(); abrirLista(lr.dataset.l); return; }
+  const ic = e.target.closest('[data-ic]');
+  if (ic) {
+    const l = listaAtual();
+    if (!l) return;
+    const novo = ic.dataset.ic;
+    if (await tenta(() => dados.editarLista(l.id, { icone: novo })) !== null) {
+      l.icone = novo;
+      pn.querySelectorAll('[data-ic]').forEach((b) => { const on = b.dataset.ic === novo; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+      const row = pn.querySelector('.lrow.on .lic');
+      if (row) row.textContent = iconeLista(l);
+      render();
+    }
+    return;
+  }
   const ab = e.target.closest('[data-abre]');
   if (ab) { abrirListaAdmin(ab.dataset.abre); return; }
   const st = e.target.closest('[data-s]');
@@ -943,7 +1000,7 @@ pn.addEventListener('submit', async (e) => {
   } else if (f.id === 'fRen') {
     const l = listaAtual(), n = $('nlR').value.trim();
     if (!l || !n || n === l.nome) return;
-    if (await tenta(() => dados.renomearLista(l.id, n)) !== null) { l.nome = n; fecha(); render(); }
+    if (await tenta(() => dados.editarLista(l.id, { nome: n })) !== null) { l.nome = n; fecha(); render(); }
   }
 });
 pn.addEventListener('input', (e) => {
