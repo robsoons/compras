@@ -258,3 +258,21 @@ main{padding:4px 0 calc(110px + var(--safeB))}
 .icb{min-height:48px;border:1.5px solid var(--line);background:var(--card);font-size:24px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
 .icb span{font:600 13px Barlow,sans-serif}
 .icb.on{border-color:var(--or);box-shadow:inset 0 0 0 2px var(--or);background:light-dark(#fff3e8,#2d241c)}
+
+/* ---------- pagamento e limite ---------- */
+.pagb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;width:100%;margin-top:12px;padding:10px 14px;border-radius:14px;background:rgba(0,0,0,.18);color:#fff;text-align:left;font-size:14px}
+.pagb.vazio{display:flex;justify-content:center;background:transparent;border:1.5px dashed rgba(255,255,255,.55);font-weight:600}
+.pagb .pt{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pagb .pv{text-align:right;font-weight:600}
+.pagb .lbar{grid-column:1/-1}
+.lbar{display:block;height:8px;border-radius:8px;background:rgba(255,255,255,.28);overflow:hidden}
+.lbar i{display:block;height:100%;background:#52d68a;border-radius:8px;transition:width .3s}
+.pagb.alerta .lbar i,.lbar.alerta i{background:var(--tag)}
+.pagb.estourou{background:#9b1c1c}
+.pagb.estourou .lbar i,.lbar.estourou i{background:#ff6b6b}
+.chips.wrap{flex-wrap:wrap;overflow:visible;padding:4px 0 10px}
+.note.alto{color:var(--red);font-weight:600}
+.pfs{display:grid;gap:8px}
+.pf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.pf b{font-size:20px}.pf small{font:500 13px Barlow,sans-serif;color:var(--mute)}
+.pf .lbar{grid-column:1/-1;background:var(--line)}

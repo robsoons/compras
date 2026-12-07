@@ -157,6 +157,7 @@ const iconeLista = (l) => {
 
 // ---------- 2. Estado ----------
 const E = { user: null, listas: [], listaId: null, itens: [], membros: [], freq: [], compras: null, view: 'lista', fCat: 'Todas', unsub: null,
+  formas: [], uso: {},
   admin: false, adm: null, admTab: 'usuarios' };
 let dados = null, Sortable = null, sortables = [], arrastando = false, adiado = false, editando = null, alvoFoto = 'novo', tT = null, ultimoId;
 
@@ -209,6 +210,7 @@ function renderTopo() {
   $('prog').textContent = `${done.length} de ${it.length} ${it.length === 1 ? 'item pego' : 'itens pegos'}`;
   $('semp').textContent = semp && it.length ? ` · ${semp} sem preço` : '';
   $('pbar').style.width = (it.length ? (done.length / it.length) * 100 : 0) + '%';
+  renderPagamento(tot, prev);
   $('bShare').classList.toggle('on', E.membros.length > 1);
   const lv = E.view === 'lista';
   $('hLista').classList.toggle('hide', !lv);
@@ -324,10 +326,29 @@ async function renderHist() {
     <div class="bars" role="img" aria-label="Gasto por mês nos últimos 6 meses">
       ${meses.map((m, i) => `<div class="bc${i === 5 ? ' cur' : ''}"><span class="bv n">${m.v ? esc(fmtCurto(m.v)) : ''}</span><div class="ba"><i style="height:${Math.max(1, (m.v / max) * 100).toFixed(1)}%"></i></div><span class="bl">${esc(m.r)}</span></div>`).join('')}
     </div>
+    ${porForma()}
     <div class="sec"><span>Compras</span></div>
-    ${E.compras.map((c) => `<details class="cp"><summary><span><b>${esc(c.lista_nome || 'Compra')}</b><small>${esc(new Date(c.feita_em).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }))} · ${esc(c.qtd_itens)} itens</small></span><b class="n">${fmt(c.total)}</b></summary>
+    ${E.compras.map((c) => `<details class="cp"><summary><span><b>${esc(c.lista_nome || 'Compra')}</b><small>${esc(new Date(c.feita_em).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }))} · ${esc(c.qtd_itens)} itens${c.pag_tipo ? ' · ' + esc(pagTexto(c.pag_tipo, c.pag_nome)) : ''}</small></span><b class="n">${fmt(c.total)}</b></summary>
       <ul>${(Array.isArray(c.itens) ? c.itens : []).map((i) => `<li><span>${esc(i.nome)}${i.qtd > 1 ? ' (' + esc(i.qtd) + ')' : ''}</span><span class="n">${Number(i.preco) ? fmt(Number(i.preco) * (i.qtd || 1)) : '—'}</span></li>`).join('')}</ul>
       ${c.user_id === E.user.id ? `<button class="btn dan sm" data-del="${esc(c.id)}">Apagar do histórico</button>` : ''}</details>`).join('')}`;
+}
+
+// Histórico: quanto saiu de cada forma de pagamento neste mês
+function porForma() {
+  const h = new Date(), grupos = {};
+  E.compras.forEach((c) => {
+    const d = new Date(c.feita_em);
+    if (d.getMonth() !== h.getMonth() || d.getFullYear() !== h.getFullYear()) return;
+    const k = c.forma_id || (c.pag_tipo + '|' + norm(c.pag_nome));
+    const g = grupos[k] || (grupos[k] = { tipo: c.pag_tipo, nome: c.pag_nome, forma: c.forma_id, total: 0 });
+    g.total += c.total;
+  });
+  const gs = Object.values(grupos).sort((a, b) => b.total - a.total);
+  if (!gs.length || (gs.length === 1 && !gs[0].tipo)) return '';
+  return `<div class="sec"><span>Este mês por forma de pagamento</span></div><div class="pfs">${gs.map((g) => {
+    const f = g.forma && E.formas.find((x) => x.id === g.forma), lim = f && f.limite > 0 ? f.limite : 0;
+    return `<div class="pf"><span>${esc(g.tipo ? pagTexto(g.tipo, g.nome) : 'Sem forma de pagamento')}</span><b class="n">${fmt(g.total)}${lim ? `<small> de ${fmt(lim)}</small>` : ''}</b>${lim ? `<span class="lbar ${nivelLimite(g.total, lim)}"><i style="width:${Math.min(100, (g.total / lim) * 100).toFixed(1)}%"></i></span>` : ''}</div>`;
+  }).join('')}</div>`;
 }
 
 function renderSug() {
@@ -562,6 +583,9 @@ function abrirFinalizar() {
   painel(`<h2 id="shT">Finalizar compra</h2>
     <div class="tag"><small>Total</small><b>${fmt(tot)}</b></div>
     <p class="note">${done.length} ${done.length === 1 ? 'item pego' : 'itens pegos'}${sem ? ` · ${sem} sem preço` : ''}. Os itens que faltam continuam na lista.</p>
+    ${(() => { const l = listaAtual(), pg = l && pagTexto(l.pag_tipo, l.pag_nome), lim = l ? Number(l.limite) || 0 : 0;
+      return (pg ? `<p class="note"><b>Pago com:</b> ${esc(pg)}</p>` : '') +
+        (lim ? `<p class="note ${tot > lim ? 'alto' : ''}">${tot > lim ? `Passou ${fmt(tot - lim)} do limite de ${fmt(lim)}.` : `Dentro do limite: sobraram ${fmt(lim - tot)} de ${fmt(lim)}.`}</p>` : ''); })()}
     <label class="chk"><input type="checkbox" id="fTira" checked> Tirar os itens pegos da lista</label>
     <div class="pa"><button type="button" class="btn" id="shX">Voltar</button><button type="button" class="btn pri" id="fOk">Salvar no histórico</button></div>`);
 }
@@ -572,11 +596,20 @@ async function finalizar() {
   const tot = Math.round(done.reduce((s, x) => s + linha(x), 0) * 100) / 100;
   const r = await tenta(() => dados.salvarCompra({
     lista_id: l.id, lista_nome: l.nome, total: tot, qtd_itens: done.length,
+    pag_tipo: l.pag_tipo || '', pag_nome: l.pag_nome || '', limite: Number(l.limite) || 0, forma_id: l.forma_id || null,
     itens: done.map((x) => ({ nome: x.nome, marca: x.marca || '', qtd: x.qtd || 1, preco: x.preco || 0, categoria: catDe(x) })),
   }));
   fecha();
   if (!r) return;
   if (E.compras) E.compras.unshift({ ...r, total: Number(r.total) || 0 });
+  // Se o limite da lista era o saldo do cartão no mês, ele passa a ser o que sobrou.
+  const fm = l.forma_id && E.formas.find((f) => f.id === l.forma_id);
+  const eraSaldo = fm && fm.limite > 0 && Math.abs((Number(l.limite) || 0) - restaNoMes(fm)) < 0.01;
+  if (r.forma_id && E.formas.some((f) => f.id === r.forma_id)) E.uso[r.forma_id] = (E.uso[r.forma_id] || 0) + tot;
+  if (eraSaldo) {
+    const resta = restaNoMes(fm);
+    if (await tenta(() => dados.definirPagamento(l.id, { pag_tipo: l.pag_tipo, pag_nome: l.pag_nome, limite: resta, forma_id: l.forma_id })) !== null) l.limite = resta;
+  }
   if (tira) {
     const ids = done.map((x) => x.id);
     E.itens = E.itens.filter((x) => !ids.includes(x.id));
@@ -609,6 +642,7 @@ async function abrirLista(id) {
   if (E.listaId !== id) return;
   E.itens = (its || []).map(nItem);
   E.membros = ms || [];
+  ultimoNivel[id] = undefined;
   E.unsub = dados.ouvirItens(id, (tipo, row) => {
     if (E.listaId !== id || !row) return;
     if (tipo === 'del') { E.itens = E.itens.filter((x) => x.id !== row.id); render(); }
@@ -620,10 +654,127 @@ async function abrirLista(id) {
 async function recarregarItens() {
   const id = E.listaId;
   if (!id) return;
-  const its = await tenta(() => dados.itens(id));
-  if (its && E.listaId === id) { E.itens = its.map(nItem); render(); }
+  const [its, lr] = await Promise.all([tenta(() => dados.itens(id)), dados.listaPorId(id).catch(() => null)]);
+  if (E.listaId !== id) return;
+  const l = listaAtual();
+  if (lr && l) Object.assign(l, lr);
+  if (its) E.itens = its.map(nItem);
+  render();
 }
 
+
+
+// ----- pagamento e limite -----
+const TIPOS = {
+  alimentacao: ['🧺', 'Vale-alimentação'], refeicao: ['🍽️', 'Vale-refeição'], credito: ['💳', 'Crédito'],
+  debito: ['🏧', 'Débito'], pix: ['💠', 'Pix'], dinheiro: ['💵', 'Dinheiro'], outro: ['🪙', 'Outro'],
+};
+const pagTexto = (tipo, nome) => {
+  const t = TIPOS[tipo];
+  if (!t) return nome || '';
+  return t[0] + ' ' + (nome ? nome + ' · ' + t[1] : t[1]);
+};
+const nivelLimite = (gasto, limite) => (!limite ? 'sem' : gasto > limite ? 'estourou' : gasto >= limite * 0.8 ? 'alerta' : 'ok');
+const restaNoMes = (f) => (f && f.limite > 0 ? Math.max(0, f.limite - (E.uso[f.id] || 0)) : null);
+let ultimoNivel = {};
+
+function renderPagamento(tot, prev) {
+  const l = listaAtual(), b = $('bPag');
+  if (!l) { b.classList.add('hide'); return; }
+  b.classList.remove('hide');
+  const lim = Number(l.limite) || 0, t = TIPOS[l.pag_tipo];
+  const pag = t ? t[0] + ' ' + (l.pag_nome || t[1]) : l.pag_nome || '';
+  if (!lim && !pag) { b.className = 'pagb vazio'; b.innerHTML = '<span>＋ Forma de pagamento e limite</span>'; ultimoNivel[l.id] = 'sem'; return; }
+  const nv = nivelLimite(tot, lim);
+  let txt = '';
+  if (lim) {
+    if (nv === 'estourou') txt = `passou ${fmt(tot - lim)} do limite de ${fmt(lim)}`;
+    else txt = `restam ${fmt(lim - tot)} de ${fmt(lim)}`;
+    if (nv !== 'estourou' && prev > lim) txt += ` · o previsto passa ${fmt(prev - lim)}`;
+  } else txt = 'sem limite';
+  b.className = 'pagb ' + nv;
+  b.innerHTML = `<span class="pt">${esc(pag || 'Limite')}</span><span class="pv">${esc(txt)}</span>${lim ? `<span class="lbar"><i style="width:${Math.min(100, (tot / lim) * 100).toFixed(1)}%"></i></span>` : ''}`;
+  // Avisa uma vez quando chega perto (80%) e quando passa do limite.
+  const antes = ultimoNivel[l.id];
+  ultimoNivel[l.id] = nv;
+  if (antes && antes !== nv) {
+    if (nv === 'alerta' && antes === 'ok') { toast(`Atenção: já usou ${Math.round((tot / lim) * 100)}% do limite (${fmt(lim)}).`); vibra(); }
+    if (nv === 'estourou') { toast(`Passou do limite! O carrinho está ${fmt(tot - lim)} acima de ${fmt(lim)}.`); vibra(); }
+  }
+}
+const vibra = () => { if (navigator.vibrate) { try { navigator.vibrate([30, 60, 30]); } catch (e) { /* sem vibração */ } } };
+
+let editPag = null;
+function abrirPagamento() {
+  const l = listaAtual();
+  if (!l) return;
+  editPag = { tipo: l.pag_tipo || '', forma_id: l.forma_id && E.formas.some((f) => f.id === l.forma_id) ? l.forma_id : null };
+  const cartoes = E.formas.map((f) => {
+    const r = restaNoMes(f);
+    return `<button type="button" class="chip${editPag.forma_id === f.id ? ' on' : ''}" data-fm="${esc(f.id)}">${esc(pagTexto(f.tipo, f.nome))}${r !== null ? ` · restam ${esc(fmt(r))}` : ''}</button>`;
+  }).join('');
+  painel(`<h2 id="shT">Pagamento e limite</h2>
+    <p class="note" style="margin-bottom:6px">Vale para a lista "${esc(l.nome)}"${E.membros.length > 1 ? ' e para todos que participam dela' : ''}.</p>
+    ${cartoes ? `<h3>Meus cartões</h3><div class="chips wrap" id="pgCartoes">${cartoes}</div>` : ''}
+    <h3>Forma de pagamento</h3>
+    <div class="chips wrap" id="pgTipos">${Object.entries(TIPOS).map(([k, [e, n]]) => `<button type="button" class="chip${editPag.tipo === k ? ' on' : ''}" data-tp="${k}">${e} ${esc(n)}</button>`).join('')}</div>
+    <label class="fl">Nome do cartão (opcional)<input id="pgNome" maxlength="40" placeholder="Ex.: Nubank, Alelo, VR" value="${esc(l.pag_nome || '')}"></label>
+    <label class="fl">Limite desta compra<input id="pgLim" inputmode="decimal" placeholder="Sem limite" value="${esc(ed(l.limite))}"></label>
+    <p class="note" id="pgInfo"></p>
+    <div id="pgNovo"${editPag.forma_id ? ' class="hide"' : ''}>
+      <label class="chk"><input type="checkbox" id="pgSalvar"> Guardar em Meus cartões</label>
+      <label class="fl hide" id="pgMensalL">Limite por mês desse cartão (opcional)<input id="pgMensal" inputmode="decimal" placeholder="Ex.: 600,00"></label>
+    </div>
+    <div class="pa">
+      <button type="button" class="btn" id="shX">Cancelar</button>
+      ${l.limite || l.pag_tipo ? '<button type="button" class="btn dan" id="pgTira">Tirar</button>' : ''}
+      <button type="button" class="btn pri" id="pgOk">Salvar</button>
+    </div>
+    ${editPag.forma_id ? '<button type="button" class="lnk" id="pgApagaCartao">Tirar este cartão de Meus cartões</button>' : ''}`);
+  infoCartao();
+}
+function infoCartao() {
+  const f = editPag && E.formas.find((x) => x.id === editPag.forma_id), el = $('pgInfo');
+  if (!el) return;
+  el.textContent = f && f.limite > 0
+    ? `${f.nome || TIPOS[f.tipo][1]}: já usou ${fmt(E.uso[f.id] || 0)} de ${fmt(f.limite)} este mês.`
+    : '';
+}
+function escolheCartao(id) {
+  const f = E.formas.find((x) => x.id === id);
+  if (!f) return;
+  editPag = { tipo: f.tipo, forma_id: f.id };
+  $('pgNome').value = f.nome || '';
+  const r = restaNoMes(f);
+  if (r !== null) $('pgLim').value = ed(r);
+  marcaChips();
+  $('pgNovo').classList.add('hide');
+  infoCartao();
+}
+function marcaChips() {
+  document.querySelectorAll('#pgTipos [data-tp]').forEach((b) => b.classList.toggle('on', b.dataset.tp === editPag.tipo));
+  document.querySelectorAll('#pgCartoes [data-fm]').forEach((b) => b.classList.toggle('on', b.dataset.fm === editPag.forma_id));
+}
+async function salvarPagamento(tirar) {
+  const l = listaAtual();
+  if (!l) return;
+  let p = { pag_tipo: '', pag_nome: '', limite: 0, forma_id: null };
+  if (!tirar) {
+    p = { pag_tipo: editPag.tipo, pag_nome: $('pgNome').value.trim(), limite: num($('pgLim').value), forma_id: editPag.forma_id };
+    if (!p.pag_tipo && p.pag_nome) p.pag_tipo = 'outro';
+    if (!p.forma_id && $('pgSalvar').checked && p.pag_tipo) {
+      const f = await tenta(() => dados.salvarForma({ nome: p.pag_nome, tipo: p.pag_tipo, limite: num($('pgMensal').value) }));
+      if (f) { E.formas.push({ ...f, limite: Number(f.limite) || 0 }); p.forma_id = f.id; }
+    }
+  }
+  $('pgOk').disabled = true;
+  if (await tenta(() => dados.definirPagamento(l.id, p)) !== null) {
+    Object.assign(l, p);
+    ultimoNivel[l.id] = undefined;
+    fecha(); render();
+    toast(tirar ? 'Limite e pagamento retirados.' : 'Pagamento e limite salvos.');
+  } else $('pgOk').disabled = false;
+}
 
 // ----- administração -----
 const dataBR = (d) => (d ? new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
@@ -743,6 +894,7 @@ $('bListas').onclick = abrirListas;
 $('bShare').onclick = abrirShare;
 $('bConta').onclick = abrirConta;
 $('bFim').onclick = abrirFinalizar;
+$('bPag').onclick = abrirPagamento;
 $('bEnvia').onclick = () => {
   const l = listaAtual(), p = E.itens.filter((x) => !x.pego);
   if (!p.length) { toast('Não falta nada.'); return; }
@@ -890,6 +1042,10 @@ const pn = $('pn');
 pn.addEventListener('click', async (e) => {
   const lr = e.target.closest('[data-l]');
   if (lr) { fecha(); abrirLista(lr.dataset.l); return; }
+  const tp = e.target.closest('[data-tp]');
+  if (tp) { editPag.tipo = tp.dataset.tp; editPag.forma_id = null; $('pgNovo').classList.remove('hide'); marcaChips(); infoCartao(); return; }
+  const fmc = e.target.closest('[data-fm]');
+  if (fmc) { escolheCartao(fmc.dataset.fm); return; }
   const ic = e.target.closest('[data-ic]');
   if (ic) {
     const l = listaAtual();
@@ -928,6 +1084,20 @@ pn.addEventListener('click', async (e) => {
       break;
     }
     case 'fOk': finalizar(); break;
+    case 'pgOk': salvarPagamento(false); break;
+    case 'pgTira': salvarPagamento(true); break;
+    case 'pgApagaCartao': {
+      const id = editPag && editPag.forma_id;
+      if (!id) return;
+      if (!b.dataset.c) { b.dataset.c = '1'; b.textContent = 'Toque de novo para tirar o cartão'; return; }
+      if (await tenta(() => dados.apagarForma(id)) !== null) {
+        E.formas = E.formas.filter((f) => f.id !== id);
+        const l = listaAtual();
+        if (l && l.forma_id === id) l.forma_id = null;
+        fecha(); render(); toast('Cartão tirado de Meus cartões.');
+      }
+      break;
+    }
     case 'uBloq': {
       const x = E.adm.us.find((y) => y.id === b.dataset.u);
       if (!x) return;
@@ -1006,7 +1176,10 @@ pn.addEventListener('submit', async (e) => {
 pn.addEventListener('input', (e) => {
   if (e.target.id === 'eN' && editando && !editando.catManual) $('eC').value = adivinha(e.target.value);
 });
-pn.addEventListener('change', (e) => { if (e.target.id === 'eC' && editando) editando.catManual = true; });
+pn.addEventListener('change', (e) => {
+  if (e.target.id === 'eC' && editando) editando.catManual = true;
+  if (e.target.id === 'pgSalvar') $('pgMensalL').classList.toggle('hide', !e.target.checked);
+});
 $('sh').addEventListener('click', (e) => { if (e.target === $('sh')) fecha(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('sh').classList.contains('hide')) fecha(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && E.user && dados.modo !== 'demo') recarregarItens(); });
@@ -1069,6 +1242,7 @@ async function trataSessao(u) {
   if (!u) {
     if (E.unsub) E.unsub();
     E.unsub = null; E.listas = []; E.itens = []; E.freq = []; E.compras = null; E.listaId = null; E.admin = false; E.adm = null;
+    E.formas = []; E.uso = {}; ultimoNivel = {};
     $('vApp').classList.add('hide');
     $('vLogin').classList.remove('hide');
     $('lgDemo').classList.toggle('hide', dados.modo !== 'demo');
@@ -1078,7 +1252,12 @@ async function trataSessao(u) {
   $('vApp').classList.remove('hide');
   E.view = 'lista'; E.compras = null; E.adm = null;
   await tenta(() => dados.garantirListaInicial());
-  const [ls, fs, adm] = await Promise.all([tenta(() => dados.listas()), tenta(() => dados.frequentes()), dados.souAdmin().catch(() => false)]);
+  const [ls, fs, adm, fms, uso] = await Promise.all([
+    tenta(() => dados.listas()), tenta(() => dados.frequentes()), dados.souAdmin().catch(() => false),
+    dados.formas().catch(() => []), dados.usoDoMes().catch(() => ({})),
+  ]);
+  E.formas = (fms || []).map((f) => ({ ...f, limite: Number(f.limite) || 0 }));
+  E.uso = uso || {};
   E.listas = ls || [];
   E.freq = (fs || []).map(nFreq);
   E.admin = !!adm;

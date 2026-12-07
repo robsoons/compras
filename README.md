@@ -15,6 +15,7 @@ Funciona no navegador do celular e do computador. No celular você pode "instala
 - **Deslizar e arrastar:** deslize um item para a direita para marcar e para a esquerda para apagar. Também dá pra desfazer. Pra mudar a ordem, segure os pontinhos e arraste.
 - **Corredores:** o site adivinha o corredor de cada item (Hortifrúti, Açougue, Limpeza...) e agrupa a lista por eles.
 - **Frequentes:** os produtos que você sempre compra ficam guardados com foto, marca e o último preço que você pagou. Um toque coloca o produto na lista.
+- **Pagamento e limite:** cada lista pode ter uma forma de pagamento (vale-alimentação, crédito, débito, Pix, dinheiro…) e um limite. A barra no topo mostra quanto ainda cabe e avisa ao chegar em 80% e ao passar do limite. Os cartões ficam guardados em "Meus cartões", com limite por mês. Rode o `supabase/pagamento.sql` depois do `schema.sql`.
 - **Histórico:** em "Finalizar compra" o total fica salvo. A aba Histórico mostra quanto você gastou em cada mês, a média por compra e o que entrou em cada uma.
 - **Administração:** quem é administrador ganha a aba **Admin**, com os números do site, os novos usuários por dia e a lista de todos os usuários e listas. Dali dá pra bloquear ou apagar contas e abrir a lista de qualquer pessoa. Pra criar a área de administração, rode o `supabase/admin.sql` depois do `schema.sql`. O começo do arquivo mostra como tornar alguém administrador.
 
@@ -28,6 +29,7 @@ js/dados.js           conversa com o banco de dados (ou com o navegador, no modo
 js/app.js             o aplicativo: telas, botões, deslizar, arrastar, fotos
 supabase/schema.sql   cria as tabelas e as regras de segurança no Supabase
 supabase/admin.sql    cria a área de administração (rodar depois do schema.sql)
+supabase/pagamento.sql  cria o limite e a forma de pagamento (rodar depois do schema.sql)
 manifest.webmanifest  permite instalar na tela de início
 icons/                ícones do app
 ```

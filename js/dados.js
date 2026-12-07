@@ -92,11 +92,11 @@ async function nuvem() {
     // Só as listas das quais a pessoa participa (o administrador enxerga todas,
     // mas aqui mostramos só as dele).
     async listas() {
-      const d = ok(await sb.from('listas').select('id,nome,codigo,dono,criado_em,icone,membros!inner(user_id)').eq('membros.user_id', user.id).order('criado_em'));
+      const d = ok(await sb.from('listas').select('id,nome,codigo,dono,criado_em,icone,pag_tipo,pag_nome,limite,forma_id,membros!inner(user_id)').eq('membros.user_id', user.id).order('criado_em'));
       return d.map(({ membros, ...l }) => l);
     },
     async garantirListaInicial() { ok(await sb.rpc('garantir_lista_inicial')); },
-    async listaPorId(id) { return ok(await sb.from('listas').select('id,nome,codigo,dono,criado_em,icone').eq('id', id).single()); },
+    async listaPorId(id) { return ok(await sb.from('listas').select('id,nome,codigo,dono,criado_em,icone,pag_tipo,pag_nome,limite,forma_id').eq('id', id).single()); },
     async criarLista(nome) { return ok(await sb.from('listas').insert({ nome }).select().single()); },
     async editarLista(id, campos) { ok(await sb.from('listas').update(campos).eq('id', id)); },
     async apagarLista(id) { ok(await sb.from('listas').delete().eq('id', id)); },
@@ -125,6 +125,18 @@ async function nuvem() {
     async apagarFrequente(id) { ok(await sb.from('frequentes').delete().eq('id', id)); },
 
     async salvarCompra(o) { return ok(await sb.from('compras').insert(o).select().single()); },
+
+    // Pagamento e limite
+    async formas() { return ok(await sb.from('formas').select('*').order('criado_em')); },
+    async salvarForma(o) { return ok(await sb.from('formas').upsert(o).select().single()); },
+    async apagarForma(id) { ok(await sb.from('formas').delete().eq('id', id)); },
+    async definirPagamento(listaId, p) {
+      ok(await sb.rpc('definir_pagamento', { p_lista: listaId, p_tipo: p.pag_tipo, p_nome: p.pag_nome, p_limite: p.limite, p_forma: p.forma_id }));
+    },
+    async usoDoMes() {
+      const d = ok(await sb.rpc('uso_do_mes'));
+      return Object.fromEntries((d || []).map((x) => [x.forma_id, Number(x.gasto) || 0]));
+    },
     async compras() { return ok(await sb.from('compras').select('*').order('feita_em', { ascending: false }).limit(300)); },
     async apagarCompra(id) { ok(await sb.from('compras').delete().eq('id', id)); },
 
@@ -234,6 +246,20 @@ function demo() {
     },
     async apagarFrequente(id) { D.frequentes = D.frequentes.filter((x) => x.id !== id); grava(); },
 
+    async formas() { return copia(D.formas || []); },
+    async salvarForma(o) {
+      D.formas = D.formas || [];
+      let r = o.id && D.formas.find((x) => x.id === o.id);
+      if (r) Object.assign(r, o); else { r = { user_id: 'demo', criado_em: agora(), ...o, id: o.id || novoId() }; D.formas.push(r); }
+      grava(); return copia(r);
+    },
+    async apagarForma(id) { D.formas = (D.formas || []).filter((x) => x.id !== id); grava(); },
+    async definirPagamento(listaId, p) { const l = D.listas.find((x) => x.id === listaId); if (l) Object.assign(l, p); grava(); },
+    async usoDoMes() {
+      const m = new Date(), u = {};
+      D.compras.forEach((c) => { const d = new Date(c.feita_em); if (c.forma_id && d.getMonth() === m.getMonth() && d.getFullYear() === m.getFullYear()) u[c.forma_id] = (u[c.forma_id] || 0) + Number(c.total || 0); });
+      return u;
+    },
     async salvarCompra(o) {
       const r = { user_id: 'demo', feita_em: agora(), ...o, id: novoId() };
       D.compras.unshift(r); grava(); return copia(r);
