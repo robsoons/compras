@@ -65,11 +65,13 @@ const adivinha = (nome) => {
 const catDe = (x) => (CATS.includes(x.categoria) ? x.categoria : 'Outros');
 
 // ---------- 2. Estado ----------
-const E = { user: null, listas: [], listaId: null, itens: [], membros: [], freq: [], compras: null, view: 'lista', fCat: 'Todas', unsub: null };
+const E = { user: null, listas: [], listaId: null, itens: [], membros: [], freq: [], compras: null, view: 'lista', fCat: 'Todas', unsub: null,
+  admin: false, adm: null, admTab: 'usuarios' };
 let dados = null, Sortable = null, sortables = [], arrastando = false, adiado = false, editando = null, alvoFoto = 'novo', tT = null, ultimoId;
 
 const listaAtual = () => E.listas.find((l) => l.id === E.listaId);
 const souDono = (l) => !!(l && E.user && l.dono === E.user.id);
+const podeGerir = (l) => souDono(l) || !!(l && l.alheia && E.admin);
 const linha = (x) => (Number(x.preco) || 0) * (x.qtd || 1);
 const nItem = (r) => ({ ...r, preco: Number(r.preco) || 0, qtd: r.qtd || 1, ordem: Number(r.ordem) || 0 });
 const nFreq = (r) => ({ ...r, preco: Number(r.preco) || 0, qtd_padrao: r.qtd_padrao || 1, marca: r.marca || '', categoria: r.categoria || 'Outros' });
@@ -92,18 +94,20 @@ async function tenta(fn) {
 // ---------- 3. Desenho das telas ----------
 function render() {
   renderTopo();
-  for (const v of ['lista', 'frequentes', 'historico']) $('p_' + v).classList.toggle('hide', E.view !== v);
+  for (const v of ['lista', 'frequentes', 'historico', 'admin']) $('p_' + v).classList.toggle('hide', E.view !== v);
   const ae = document.activeElement;
   if (E.view === 'lista' && (arrastando || (ae && ae.classList && ae.classList.contains('pr')))) { adiado = true; return; }
   adiado = false;
   if (E.view === 'lista') renderLista();
   else if (E.view === 'frequentes') renderFreq();
+  else if (E.view === 'admin') renderAdmin();
   else renderHist();
 }
 
 function renderTopo() {
   const l = listaAtual();
-  $('lNome').textContent = l ? l.nome : 'Minhas listas';
+  $('lNome').textContent = l ? (l.alheia ? l.nome + ' · admin' : l.nome) : 'Minhas listas';
+  $('navAdmin').classList.toggle('hide', !E.admin);
   const it = E.itens, done = it.filter((x) => x.pego);
   const tot = done.reduce((s, x) => s + linha(x), 0), prev = it.reduce((s, x) => s + linha(x), 0);
   const semp = it.filter((x) => !x.preco).length;
@@ -116,13 +120,16 @@ function renderTopo() {
   const lv = E.view === 'lista';
   $('hLista').classList.toggle('hide', !lv);
   $('hOutro').classList.toggle('hide', lv);
-  $('ctl').classList.toggle('hide', E.view === 'historico');
+  $('ctl').classList.toggle('hide', E.view === 'historico' || E.view === 'admin');
   $('aN').placeholder = E.view === 'frequentes' ? 'Novo frequente…' : 'Adicionar item…';
   if (!lv) {
-    $('hTit').textContent = E.view === 'frequentes' ? 'Frequentes' : 'Histórico';
-    $('hSub').textContent = E.view === 'frequentes'
-      ? `Um toque coloca na lista "${l ? l.nome : ''}"`
-      : 'Quanto você gastou em cada compra';
+    const T = {
+      frequentes: ['Frequentes', `Um toque coloca na lista "${l ? l.nome : ''}"`],
+      historico: ['Histórico', 'Quanto você gastou em cada compra'],
+      admin: ['Administração', 'Usuários, listas e números do site'],
+    }[E.view];
+    $('hTit').textContent = T[0];
+    $('hSub').textContent = T[1];
   }
   document.querySelectorAll('.bnav button').forEach((b) => b.setAttribute('aria-current', b.dataset.v === E.view ? 'page' : 'false'));
 }
@@ -397,9 +404,9 @@ async function salvarItemSheet() {
 }
 
 function abrirListas() {
-  const l = listaAtual(), dono = souDono(l);
+  const l = listaAtual(), dono = podeGerir(l);
   painel(`<h2 id="shT">Minhas listas</h2>
-    <div class="ll">${E.listas.map((x) => `<button class="lrow${x.id === E.listaId ? ' on' : ''}" data-l="${esc(x.id)}"><b>${esc(x.nome)}</b><small>${souDono(x) ? 'Sua' : 'Compartilhada com você'}</small></button>`).join('')}</div>
+    <div class="ll">${E.listas.map((x) => `<button class="lrow${x.id === E.listaId ? ' on' : ''}" data-l="${esc(x.id)}"><b>${esc(x.nome)}</b><small>${x.alheia ? 'Aberta como admin' : souDono(x) ? 'Sua' : 'Compartilhada com você'}</small></button>`).join('')}</div>
     <form class="inl" id="fNova"><input id="nlN" placeholder="Nova lista (ex.: Farmácia)" maxlength="60" aria-label="Nome da nova lista"><button class="btn pri">Criar</button></form>
     <form class="inl" id="fCod"><input id="nlC" placeholder="Código de convite" maxlength="12" autocapitalize="characters" aria-label="Código de convite"><button class="btn">Entrar</button></form>
     ${l ? `<div class="sep"></div>
@@ -503,6 +510,99 @@ async function recarregarItens() {
   if (!id) return;
   const its = await tenta(() => dados.itens(id));
   if (its && E.listaId === id) { E.itens = its.map(nItem); render(); }
+}
+
+
+// ----- administração -----
+const dataBR = (d) => (d ? new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+const quando = (d) => {
+  if (!d) return 'nunca entrou';
+  const min = (Date.now() - new Date(d).getTime()) / 60000;
+  if (min < 60) return 'ativo agora há pouco';
+  if (min < 1440) return 'entrou há ' + Math.round(min / 60) + ' h';
+  const dias = Math.round(min / 1440);
+  return 'entrou há ' + dias + (dias === 1 ? ' dia' : ' dias');
+};
+
+async function carregaAdmin() {
+  const [n, us, ls] = await Promise.all([
+    tenta(() => dados.adminNumeros()), tenta(() => dados.adminUsuarios()), tenta(() => dados.adminListas()),
+  ]);
+  E.adm = { n: n || {}, us: (us || []).map((u) => ({ ...u, gasto: Number(u.gasto) || 0 })), ls: ls || [], busca: E.adm ? E.adm.busca : '' };
+}
+
+async function renderAdmin() {
+  const el = $('adm');
+  if (!E.admin) { el.innerHTML = '<p class="empty">Área só para administradores.</p>'; return; }
+  if (!E.adm) {
+    el.innerHTML = '<p class="empty">Carregando…</p>';
+    await carregaAdmin();
+    if (E.view === 'admin') renderAdmin();
+    return;
+  }
+  const { n, us, ls } = E.adm;
+  const novos = Array.isArray(n.novos) ? n.novos : [];
+  const maxN = Math.max(1, ...novos.map((d) => d.n));
+  el.innerHTML = `
+    <div class="kpi4">
+      <div><small>Usuários</small><b class="n">${esc(n.usuarios ?? 0)}</b><span>${esc(n.ativos_7d ?? 0)} entraram nos últimos 7 dias${n.bloqueados ? ' · ' + esc(n.bloqueados) + ' bloqueados' : ''}</span></div>
+      <div><small>Listas</small><b class="n">${esc(n.listas ?? 0)}</b><span>${esc(n.compartilhadas ?? 0)} compartilhadas · ${esc(n.itens ?? 0)} itens</span></div>
+      <div><small>Compras finalizadas</small><b class="n">${esc(n.compras ?? 0)}</b><span>registradas no histórico</span></div>
+      <div><small>Gasto registrado</small><b class="n">${fmt(n.gasto)}</b><span>soma de todas as compras</span></div>
+    </div>
+    <div class="sec"><span>Novos usuários por dia</span><span>últimos 14 dias</span></div>
+    <div class="bars b14" role="img" aria-label="Novos usuários por dia nos últimos 14 dias">
+      ${novos.map((d, i) => `<div class="bc${i === novos.length - 1 ? ' cur' : ''}"><span class="bv n">${d.n || ''}</span><div class="ba"><i style="height:${Math.max(1, (d.n / maxN) * 100).toFixed(1)}%"></i></div><span class="bl">${esc(String(d.dia).slice(8, 10))}</span></div>`).join('')}
+    </div>
+    <div class="chips" id="admTabs">
+      <button class="chip${E.admTab === 'usuarios' ? ' on' : ''}" data-t="usuarios">Usuários (${us.length})</button>
+      <button class="chip${E.admTab === 'listas' ? ' on' : ''}" data-t="listas">Listas (${ls.length})</button>
+    </div>
+    <div class="atools"><input id="admBusca" type="search" placeholder="Buscar por nome ou e-mail" aria-label="Buscar" value="${esc(E.adm.busca)}"><button class="btn" id="admAtu">Atualizar</button></div>
+    <div id="admLista" style="margin-top:10px">${listaAdminHTML()}</div>`;
+}
+
+function listaAdminHTML() {
+  const { us, ls } = E.adm, q = norm(E.adm.busca);
+  const fUs = us.filter((u) => !q || norm(u.nome + ' ' + u.email).includes(q));
+  const fLs = ls.filter((l) => !q || norm(l.nome + ' ' + l.dono_nome + ' ' + l.dono_email).includes(q));
+  return E.admTab === 'usuarios'
+      ? (fUs.length ? fUs.map((u) => `<button class="urow" data-u="${esc(u.id)}"><span class="th">${esc((u.nome || u.email || '?').charAt(0).toUpperCase())}</span>
+          <span><b>${esc(u.nome || 'Sem nome')}${u.admin ? '<span class="badge or">admin</span>' : ''}${u.bloqueado ? '<span class="badge red">bloqueado</span>' : ''}${u.id === E.user.id ? '<span class="badge">você</span>' : ''}</b><small>${esc(u.email)}</small><small>desde ${esc(dataBR(u.criado_em))} · ${esc(quando(u.ultimo_login))}</small></span>
+          <span class="n">${esc(u.listas)}<small> ${Number(u.listas) === 1 ? 'lista' : 'listas'}</small></span></button>`).join('') : '<p class="empty">Ninguém encontrado.</p>')
+      : (fLs.length ? fLs.map((l) => `<button class="urow" data-lista="${esc(l.id)}"><span class="th">${esc((l.nome || '?').charAt(0).toUpperCase())}</span>
+          <span><b>${esc(l.nome)}</b><small>de ${esc(l.dono_nome || l.dono_email || '—')}</small><small>${esc(l.membros)} ${Number(l.membros) === 1 ? 'pessoa' : 'pessoas'} · criada em ${esc(dataBR(l.criado_em))}</small></span>
+          <span class="n">${esc(l.itens)}<small> ${Number(l.itens) === 1 ? 'item' : 'itens'}</small></span></button>`).join('') : '<p class="empty">Nenhuma lista encontrada.</p>');
+}
+
+function abrirUsuario(u) {
+  const eu = u.id === E.user.id, listas = E.adm.ls.filter((l) => l.dono === u.id);
+  painel(`<h2 id="shT">${esc(u.nome || 'Sem nome')}</h2>
+    <p class="note">${esc(u.email)}<br>Conta criada em ${esc(dataBR(u.criado_em))} · ${esc(quando(u.ultimo_login))}</p>
+    ${u.bloqueado ? '<p class="aviso">Esta conta está bloqueada e não consegue entrar no site.</p>' : ''}
+    <div class="ustats"><div><small>Listas</small><b class="n">${esc(u.listas)}</b></div><div><small>Compras</small><b class="n">${esc(u.compras)}</b></div><div><small>Gasto</small><b class="n">${fmt(u.gasto)}</b></div></div>
+    <h3>Listas de ${esc(u.nome || 'quem é dono')}</h3>
+    ${listas.length ? `<div class="ll">${listas.map((l) => `<button class="lrow" data-abre="${esc(l.id)}"><b>${esc(l.nome)}</b><small>${esc(l.itens)} itens · abrir</small></button>`).join('')}</div>` : '<p class="note">Nenhuma lista.</p>'}
+    <div class="pa">
+      <button type="button" class="btn" id="shX">Fechar</button>
+      ${eu || u.admin ? '' : `<button type="button" class="btn" id="uBloq" data-u="${esc(u.id)}">${u.bloqueado ? 'Desbloquear' : 'Bloquear'}</button>
+      <button type="button" class="btn dan" id="uApaga" data-u="${esc(u.id)}">Apagar conta</button>`}
+    </div>
+    ${eu ? '<p class="note">Esta é a sua conta.</p>' : u.admin ? '<p class="note">Administradores não podem ser bloqueados nem apagados por aqui.</p>' : ''}`);
+}
+
+async function abrirListaAdmin(id) {
+  let l = E.listas.find((x) => x.id === id);
+  if (!l) {
+    l = await tenta(() => dados.listaPorId(id));
+    if (!l) return;
+    l = { ...l, alheia: true };
+    E.listas.push(l);
+  }
+  fecha();
+  E.view = 'lista';
+  window.scrollTo(0, 0);
+  await abrirLista(id);
 }
 
 // ---------- 5. Eventos ----------
@@ -638,11 +738,30 @@ $('hist').addEventListener('click', async (e) => {
   if (await tenta(() => dados.apagarCompra(id)) !== null) { E.compras = E.compras.filter((c) => c.id !== id); renderHist(); }
 });
 
+
+// Administração
+$('adm').addEventListener('click', async (e) => {
+  const t = e.target.closest('[data-t]');
+  if (t) { E.admTab = t.dataset.t; renderAdmin(); return; }
+  if (e.target.closest('#admAtu')) { E.adm = null; renderAdmin(); return; }
+  const u = e.target.closest('[data-u]');
+  if (u) { const x = E.adm.us.find((y) => y.id === u.dataset.u); if (x) abrirUsuario(x); return; }
+  const l = e.target.closest('[data-lista]');
+  if (l) abrirListaAdmin(l.dataset.lista);
+});
+$('adm').addEventListener('input', (e) => {
+  if (e.target.id !== 'admBusca') return;
+  E.adm.busca = e.target.value;
+  $('admLista').innerHTML = listaAdminHTML();
+});
+
 // Painel de baixo
 const pn = $('pn');
 pn.addEventListener('click', async (e) => {
   const lr = e.target.closest('[data-l]');
   if (lr) { fecha(); abrirLista(lr.dataset.l); return; }
+  const ab = e.target.closest('[data-abre]');
+  if (ab) { abrirListaAdmin(ab.dataset.abre); return; }
   const st = e.target.closest('[data-s]');
   if (st) { const q = $('eQ'); q.value = qtdOk((parseInt(q.value, 10) || 1) + Number(st.dataset.s)); return; }
   const b = e.target.closest('button');
@@ -665,6 +784,28 @@ pn.addEventListener('click', async (e) => {
       break;
     }
     case 'fOk': finalizar(); break;
+    case 'uBloq': {
+      const x = E.adm.us.find((y) => y.id === b.dataset.u);
+      if (!x) return;
+      b.disabled = true;
+      if (await tenta(() => dados.adminBloquear(x.id, !x.bloqueado)) !== null) {
+        x.bloqueado = !x.bloqueado;
+        toast(x.bloqueado ? (x.nome || x.email) + ' foi bloqueado.' : (x.nome || x.email) + ' foi desbloqueado.');
+        abrirUsuario(x); renderAdmin();
+      } else b.disabled = false;
+      break;
+    }
+    case 'uApaga': {
+      const x = E.adm.us.find((y) => y.id === b.dataset.u);
+      if (!x) return;
+      if (!b.dataset.c) { b.dataset.c = '1'; b.textContent = 'Apagar tudo de ' + (x.nome || 'essa pessoa') + '? Toque de novo'; return; }
+      b.disabled = true;
+      if (await tenta(() => dados.adminApagar(x.id)) !== null) {
+        fecha(); E.adm = null; renderAdmin();
+        toast('Conta de ' + (x.nome || x.email) + ' apagada.');
+      } else b.disabled = false;
+      break;
+    }
     case 'bSair': fecha(); await tenta(() => dados.sair()); break;
     case 'shConv': {
       const l = listaAtual();
@@ -676,12 +817,13 @@ pn.addEventListener('click', async (e) => {
       if (!l) return;
       if (!b.dataset.c) { b.dataset.c = '1'; b.textContent = 'Toque de novo para confirmar'; return; }
       fecha();
-      const ok = await tenta(() => (souDono(l) ? dados.apagarLista(l.id) : dados.sairDaLista(l.id)));
+      const ok = await tenta(() => (podeGerir(l) ? dados.apagarLista(l.id) : dados.sairDaLista(l.id)));
       if (ok === null) return;
       E.listas = E.listas.filter((x) => x.id !== l.id);
-      if (!E.listas.length) { const n = await tenta(() => dados.criarLista('Mercado')); if (n) E.listas.push(n); }
-      abrirLista(E.listas[0] ? E.listas[0].id : null);
-      toast(souDono(l) ? 'Lista apagada.' : 'Você saiu da lista.');
+      if (!E.listas.some((x) => !x.alheia)) { const n = await tenta(() => dados.criarLista('Mercado')); if (n) E.listas.push(n); }
+      abrirLista((E.listas.find((x) => !x.alheia) || E.listas[0] || {}).id || null);
+      toast(podeGerir(l) ? 'Lista apagada.' : 'Você saiu da lista.');
+      E.adm = null;
       break;
     }
   }
@@ -747,7 +889,13 @@ $('fLogin').addEventListener('submit', async (e) => {
 });
 
 // ---------- 6. Início ----------
-async function aoMudarSessao(u) {
+// Os avisos de login podem chegar juntos; tratamos um de cada vez.
+let filaSessao = Promise.resolve();
+function aoMudarSessao(u) {
+  filaSessao = filaSessao.then(() => trataSessao(u)).catch((e) => console.error(e));
+  return filaSessao;
+}
+async function trataSessao(u) {
   const id = u ? u.id : null;
   if (id === ultimoId) return;
   ultimoId = id;
@@ -755,7 +903,7 @@ async function aoMudarSessao(u) {
   $('boot').classList.add('hide');
   if (!u) {
     if (E.unsub) E.unsub();
-    E.unsub = null; E.listas = []; E.itens = []; E.freq = []; E.compras = null; E.listaId = null;
+    E.unsub = null; E.listas = []; E.itens = []; E.freq = []; E.compras = null; E.listaId = null; E.admin = false; E.adm = null;
     $('vApp').classList.add('hide');
     $('vLogin').classList.remove('hide');
     $('lgDemo').classList.toggle('hide', dados.modo !== 'demo');
@@ -763,11 +911,12 @@ async function aoMudarSessao(u) {
   }
   $('vLogin').classList.add('hide');
   $('vApp').classList.remove('hide');
-  E.view = 'lista'; E.compras = null;
-  const [ls, fs] = await Promise.all([tenta(() => dados.listas()), tenta(() => dados.frequentes())]);
+  E.view = 'lista'; E.compras = null; E.adm = null;
+  await tenta(() => dados.garantirListaInicial());
+  const [ls, fs, adm] = await Promise.all([tenta(() => dados.listas()), tenta(() => dados.frequentes()), dados.souAdmin().catch(() => false)]);
   E.listas = ls || [];
   E.freq = (fs || []).map(nFreq);
-  if (!E.listas.length) { const l = await tenta(() => dados.criarLista('Mercado')); if (l) E.listas.push(l); }
+  E.admin = !!adm;
   let atual = null;
   try { atual = localStorage.getItem('compras_lista'); } catch (e) { /* sem armazenamento */ }
   if (!E.listas.some((l) => l.id === atual)) atual = E.listas[0] ? E.listas[0].id : null;

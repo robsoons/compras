@@ -72,7 +72,14 @@ async function nuvem() {
     },
     async sair() { await sb.auth.signOut(); },
 
-    async listas() { return ok(await sb.from('listas').select('id,nome,codigo,dono,criado_em').order('criado_em')); },
+    // Só as listas das quais a pessoa participa (o administrador enxerga todas,
+    // mas aqui mostramos só as dele).
+    async listas() {
+      const d = ok(await sb.from('listas').select('id,nome,codigo,dono,criado_em,membros!inner(user_id)').eq('membros.user_id', user.id).order('criado_em'));
+      return d.map(({ membros, ...l }) => l);
+    },
+    async garantirListaInicial() { ok(await sb.rpc('garantir_lista_inicial')); },
+    async listaPorId(id) { return ok(await sb.from('listas').select('id,nome,codigo,dono,criado_em').eq('id', id).single()); },
     async criarLista(nome) { return ok(await sb.from('listas').insert({ nome }).select().single()); },
     async renomearLista(id, nome) { ok(await sb.from('listas').update({ nome }).eq('id', id)); },
     async apagarLista(id) { ok(await sb.from('listas').delete().eq('id', id)); },
@@ -103,6 +110,14 @@ async function nuvem() {
     async salvarCompra(o) { return ok(await sb.from('compras').insert(o).select().single()); },
     async compras() { return ok(await sb.from('compras').select('*').order('feita_em', { ascending: false }).limit(300)); },
     async apagarCompra(id) { ok(await sb.from('compras').delete().eq('id', id)); },
+
+    // Administração (as funções no banco conferem se a pessoa é administradora)
+    async souAdmin() { const r = await sb.rpc('e_admin'); return !r.error && r.data === true; },
+    async adminNumeros() { return ok(await sb.rpc('admin_numeros')); },
+    async adminUsuarios() { return ok(await sb.rpc('admin_usuarios')); },
+    async adminListas() { return ok(await sb.rpc('admin_listas')); },
+    async adminBloquear(id, bloquear) { ok(await sb.rpc('admin_bloquear', { p_user: id, p_bloquear: bloquear })); },
+    async adminApagar(id) { ok(await sb.rpc('admin_apagar', { p_user: id })); },
 
     async enviarFoto(blob) {
       const caminho = user.id + '/' + crypto.randomUUID() + '.jpg';
@@ -158,6 +173,11 @@ function demo() {
     async sair() { D.user = null; grava(); avisa(); },
 
     async listas() { return copia(D.listas); },
+    async garantirListaInicial() {
+      if (!D.listas.length) { D.listas.push({ id: novoId(), nome: 'Mercado', codigo: 'DEMO', dono: 'demo', criado_em: agora() }); grava(); }
+    },
+    async listaPorId(id) { const l = D.listas.find((x) => x.id === id); if (!l) throw new Error('Lista não encontrada.'); return copia(l); },
+    async souAdmin() { return false; },
     async criarLista(nome) {
       const l = { id: novoId(), nome, codigo: 'DEMO', dono: 'demo', criado_em: agora() };
       D.listas.push(l); grava(); return copia(l);

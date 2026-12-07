@@ -140,6 +140,21 @@ grant execute on function public.e_membro(uuid) to authenticated;
 revoke execute on function public.meu_nome() from public, anon;
 grant execute on function public.meu_nome() to authenticated;
 
+-- Cria a lista "Mercado" no primeiro acesso, uma vez só, mesmo que o
+-- site seja aberto em duas abas ao mesmo tempo.
+create or replace function public.garantir_lista_inicial() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return; end if;
+  perform pg_advisory_xact_lock(hashtext('lista_inicial:' || auth.uid()::text));
+  if not exists (select 1 from public.membros where user_id = auth.uid()) then
+    insert into public.listas (nome, dono) values ('Mercado', auth.uid());
+  end if;
+end;
+$$;
+revoke execute on function public.garantir_lista_inicial() from public, anon;
+grant execute on function public.garantir_lista_inicial() to authenticated;
+
 -- ---------------------------------------------------------------------
 -- SEGURANÇA (RLS): cada pessoa só vê o que é dela ou o que compartilharam
 -- ---------------------------------------------------------------------
