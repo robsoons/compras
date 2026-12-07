@@ -495,7 +495,20 @@ function abrirConta() {
     <p class="note">${dados.modo === 'demo' ? 'Modo demonstração: os dados ficam só neste aparelho.' : 'Seus dados ficam salvos na nuvem e aparecem em qualquer aparelho.'}</p>
     <h3>Usar como aplicativo</h3>
     <p class="note">No iPhone: abra o site no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". No Android: menu do Chrome, "Adicionar à tela inicial".</p>
-    <div class="pa"><button type="button" class="btn" id="shX">Fechar</button><button type="button" class="btn dan" id="bSair">Sair da conta</button></div>`);
+    <div class="pa"><button type="button" class="btn" id="bSenha">Trocar senha</button><button type="button" class="btn" id="shX">Fechar</button><button type="button" class="btn dan" id="bSair">Sair da conta</button></div>`);
+}
+
+// Tela de senha nova (pelo link do e-mail ou em "Minha conta")
+function abrirNovaSenha(doLink) {
+  painel(`<h2 id="shT">${doLink ? 'Crie sua senha nova' : 'Trocar senha'}</h2>
+    ${doLink ? '<p class="note" style="margin-bottom:12px">Você entrou pelo link do e-mail. Escolha a senha nova para continuar.</p>' : ''}
+    <form id="fSenha" novalidate>
+      <label class="fl">Senha nova<input id="ns1" type="password" autocomplete="new-password" minlength="6" required></label>
+      <label class="fl">Repita a senha nova<input id="ns2" type="password" autocomplete="new-password" minlength="6" required></label>
+      <p class="msg" id="nsMsg" role="status"></p>
+      <div class="pa">${doLink ? '' : '<button type="button" class="btn" id="shX">Cancelar</button>'}<button class="btn pri" id="nsOk">Salvar senha nova</button></div>
+    </form>`);
+  setTimeout(() => { const i = $('ns1'); if (i) i.focus(); }, 60);
 }
 
 function abrirFinalizar() {
@@ -862,6 +875,7 @@ pn.addEventListener('click', async (e) => {
       break;
     }
     case 'bSair': fecha(); await tenta(() => dados.sair()); break;
+    case 'bSenha': abrirNovaSenha(false); break;
     case 'shConv': {
       const l = listaAtual();
       enviarTexto(`Entre na minha lista "${l.nome}" no app Compras:\n1. Abra ${location.origin + location.pathname}\n2. Crie sua conta\n3. Toque no nome da lista, em cima, e use o código ${l.codigo}`, 'Convite copiado.');
@@ -900,6 +914,13 @@ pn.addEventListener('submit', async (e) => {
     if (ls) E.listas = ls;
     fecha(); abrirLista(id);
     toast('Você entrou na lista.');
+  } else if (f.id === 'fSenha') {
+    const a = $('ns1').value, c = $('ns2').value, msg = $('nsMsg');
+    if (a.length < 6) { msg.textContent = 'A senha precisa de pelo menos 6 caracteres.'; return; }
+    if (a !== c) { msg.textContent = 'As duas senhas não são iguais.'; return; }
+    $('nsOk').disabled = true; msg.textContent = '';
+    try { await dados.novaSenha(a); fecha(); toast('Senha nova salva.'); }
+    catch (err) { msg.textContent = err.message; $('nsOk').disabled = false; }
   } else if (f.id === 'fRen') {
     const l = listaAtual(), n = $('nlR').value.trim();
     if (!l || !n || n === l.nome) return;
@@ -918,19 +939,32 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 let lgModo = 'entrar';
 function modoLogin(m) {
   lgModo = m;
-  $('lgE').setAttribute('aria-selected', m === 'entrar');
+  $('lgE').setAttribute('aria-selected', m !== 'criar');
   $('lgC').setAttribute('aria-selected', m === 'criar');
   $('lgNomeL').classList.toggle('hide', m !== 'criar');
-  $('lgOk').textContent = m === 'criar' ? 'Criar conta' : 'Entrar';
+  $('lgSenhaL').classList.toggle('hide', m === 'recuperar');
+  $('lgEsq').textContent = m === 'recuperar' ? 'Voltar para entrar' : 'Esqueci minha senha';
+  $('lgEsq').classList.toggle('hide', m === 'criar');
+  $('lgOk').textContent = m === 'criar' ? 'Criar conta' : m === 'recuperar' ? 'Enviar link para criar nova senha' : 'Entrar';
   $('lgSenha').autocomplete = m === 'criar' ? 'new-password' : 'current-password';
   $('lgMsg').textContent = '';
 }
 $('lgE').onclick = () => modoLogin('entrar');
 $('lgC').onclick = () => modoLogin('criar');
+$('lgEsq').onclick = () => modoLogin(lgModo === 'recuperar' ? 'entrar' : 'recuperar');
 $('fLogin').addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = $('lgEmail').value.trim(), senha = $('lgSenha').value, nome = $('lgNome').value.trim(), msg = $('lgMsg'), b = $('lgOk');
   if (!/^\S+@\S+\.\S+$/.test(email)) { msg.textContent = 'Digite um e-mail válido.'; return; }
+  if (lgModo === 'recuperar') {
+    b.disabled = true; msg.textContent = '';
+    try {
+      await dados.esqueciSenha(email);
+      msg.textContent = 'Pronto! Se esse e-mail tiver conta, chega um link em alguns minutos (olhe também no spam). Toque nele para criar a senha nova.';
+    } catch (err) { msg.textContent = err.message; }
+    finally { b.disabled = false; }
+    return;
+  }
   if (senha.length < 6) { msg.textContent = 'A senha precisa de pelo menos 6 caracteres.'; return; }
   if (lgModo === 'criar' && !nome) { msg.textContent = 'Digite seu nome.'; return; }
   b.disabled = true; msg.textContent = '';
@@ -987,6 +1021,8 @@ async function trataSessao(u) {
   }
   dados.aoMudarSessao(aoMudarSessao);
   await aoMudarSessao(await dados.sessao());
+  // Quem chega pelo link do e-mail já entra logado; só falta criar a senha nova.
+  dados.aoPedirNovaSenha(() => { filaSessao.then(() => abrirNovaSenha(true)); });
   import('https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/+esm')
     .then((m) => { Sortable = m.default || m.Sortable; if (E.view === 'lista') render(); })
     .catch(() => { /* arrastar fica indisponível sem internet */ });

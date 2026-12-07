@@ -28,6 +28,8 @@ function traduz(msg = '') {
   if (/rate limit/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.';
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Sem internet no momento.';
   if (/Código não encontrado/i.test(m)) return 'Código não encontrado. Confira as letras.';
+  if (/should be different from the old/i.test(m)) return 'A senha nova precisa ser diferente da antiga.';
+  if (/session.*missing|Auth session missing/i.test(m)) return 'O link expirou. Peça um novo em "Esqueci minha senha".';
   return m || 'Algo deu errado.';
 }
 
@@ -35,9 +37,11 @@ function traduz(msg = '') {
 // SUPABASE
 // ---------------------------------------------------------------------
 async function nuvem() {
+  // Chegou pelo link de "Esqueci minha senha"? (precisa olhar antes do Supabase limpar o endereço)
+  const veioDoLinkDeSenha = /type=recovery/.test(location.hash + location.search);
   const { createClient } = await import(SUPABASE_JS);
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  let user = null;
+  let user = null, avisoSenha = null, pedidoSenha = veioDoLinkDeSenha;
 
   const ok = (r) => { if (r.error) throw new Error(traduz(r.error.message)); return r.data; };
   const perfil = () => user && {
@@ -57,11 +61,24 @@ async function nuvem() {
     aoMudarSessao(cb) {
       // O Supabase pede para não chamar outras funções dele dentro deste aviso,
       // por isso o setTimeout.
-      sb.auth.onAuthStateChange((_evento, s) => {
+      sb.auth.onAuthStateChange((evento, s) => {
         user = s ? s.user : null;
-        setTimeout(() => cb(perfil()), 0);
+        if (evento === 'PASSWORD_RECOVERY') pedidoSenha = true;
+        setTimeout(() => {
+          cb(perfil());
+          if (pedidoSenha && user && avisoSenha) { pedidoSenha = false; avisoSenha(); }
+        }, 0);
       });
     },
+    // Chamado quando a pessoa volta pelo link do e-mail e precisa criar a senha nova.
+    aoPedirNovaSenha(cb) {
+      avisoSenha = cb;
+      if (pedidoSenha && user) { pedidoSenha = false; setTimeout(cb, 0); }
+    },
+    async esqueciSenha(email) {
+      ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
+    },
+    async novaSenha(senha) { ok(await sb.auth.updateUser({ password: senha })); },
     async entrar(email, senha) { ok(await sb.auth.signInWithPassword({ email, password: senha })); },
     async cadastrar(email, senha, nome) {
       const d = ok(await sb.auth.signUp({
@@ -161,6 +178,9 @@ function demo() {
 
     async sessao() { return D.user; },
     aoMudarSessao(cb) { aviso = cb; },
+    aoPedirNovaSenha() {},
+    async esqueciSenha() { throw new Error('No modo demonstração não há e-mail. Use qualquer senha pra entrar.'); },
+    async novaSenha() {},
     async entrar(email) {
       if (!D.user || D.user.email !== email) D.user = { id: 'demo', email, nome: email.split('@')[0] };
       grava(); avisa();
