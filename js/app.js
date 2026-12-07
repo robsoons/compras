@@ -613,6 +613,7 @@ async function renderAdmin() {
   const novos = Array.isArray(n.novos) ? n.novos : [];
   const maxN = Math.max(1, ...novos.map((d) => d.n));
   el.innerHTML = `
+    <p class="sist" id="admSist"><i></i><span>Verificando o sistema…</span></p>
     <div class="kpi4">
       <div><small>Usuários</small><b class="n">${esc(n.usuarios ?? 0)}</b><span>${esc(n.ativos_7d ?? 0)} entraram nos últimos 7 dias${n.bloqueados ? ' · ' + esc(n.bloqueados) + ' bloqueados' : ''}</span></div>
       <div><small>Listas</small><b class="n">${esc(n.listas ?? 0)}</b><span>${esc(n.compartilhadas ?? 0)} compartilhadas · ${esc(n.itens ?? 0)} itens</span></div>
@@ -629,6 +630,23 @@ async function renderAdmin() {
     </div>
     <div class="atools"><input id="admBusca" type="search" placeholder="Buscar por nome ou e-mail" aria-label="Buscar" value="${esc(E.adm.busca)}"><button class="btn" id="admAtu">Atualizar</button></div>
     <div id="admLista" style="margin-top:10px">${listaAdminHTML()}</div>`;
+  checaSistema();
+}
+
+// Pergunta ao /api/status se o site e o banco estão respondendo.
+async function checaSistema() {
+  const el = $('admSist');
+  if (!el) return;
+  let txt = 'Não deu pra verificar agora', cls = 'erro';
+  try {
+    const r = await fetch('/api/status', { cache: 'no-store' });
+    const d = await r.json();
+    if (d.status === 'online') { txt = 'Sistema online · o banco respondeu em ' + d.tempo_ms + ' ms'; cls = 'ok'; }
+    else txt = 'Atenção: o banco de dados não está respondendo';
+  } catch (e) { /* sem resposta */ }
+  if (!$('admSist')) return;
+  $('admSist').className = 'sist ' + cls;
+  $('admSist').lastChild.textContent = txt;
 }
 
 function listaAdminHTML() {

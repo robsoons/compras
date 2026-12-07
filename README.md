@@ -85,6 +85,15 @@ Outra opção, sem GitHub: entre em **app.netlify.com/drop** e arraste a pasta i
 
 ---
 
+## Saber se o site caiu
+
+O endereço `/api/status` (por exemplo `https://comprastech.vercel.app/api/status`) testa o site e o banco de dados.
+Quando está tudo bem, ele responde `"status": "online"`; se o banco não responder, ele devolve o erro 503.
+
+Cadastre esse endereço num serviço de monitoramento grátis, como o Better Stack (betterstack.com), pra receber um aviso por e-mail ou no app do celular quando o site cair.
+Como o monitor consulta o banco a cada poucos minutos, isso também evita que o Supabase grátis pause o projeto por falta de uso.
+A aba Admin mostra o mesmo teste no topo.
+
 ## Como as partes conversam
 
 1. O `app.js` desenha as telas e reage aos toques.
