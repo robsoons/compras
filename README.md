@@ -1,4 +1,6 @@
-# Compras: lista de mercado na web
+# ComprasTech: lista de mercado na web
+
+Desenvolvido por **Robson Silva** · Rob Tech
 
 É um site de lista de compras: cada pessoa cria a própria conta e tem as próprias listas. Dá pra dividir uma lista com a família e todo mundo vê na hora o que já foi pego. O site soma o preço do carrinho e guarda o histórico do que você gastou.
 

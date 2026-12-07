@@ -4,15 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#e2501a">
-<meta name="description" content="Lista de compras com preço, total do carrinho, listas compartilhadas e histórico de gastos.">
-<title>Compras</title>
+<meta name="description" content="ComprasTech: lista de compras com preço, total do carrinho, listas compartilhadas e histórico de gastos. Desenvolvido por Robson Silva (Rob Tech).">
+<meta name="author" content="Robson Silva · Rob Tech">
+<title>ComprasTech</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Compras">
+<meta name="apple-mobile-web-app-title" content="ComprasTech">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -20,12 +21,12 @@
 </head>
 <body>
 
-<div id="boot" class="boot"><b>Compras</b><span>Carregando…</span></div>
+<div id="boot" class="boot"><svg class="mkb" viewBox="0 0 128 112" role="img" aria-label="ComprasTech"><path d="M8 26a18 18 0 0 1 18-18h56l38 48-38 48H26a18 18 0 0 1-18-18z" fill="#ffffff"/><circle cx="94" cy="56" r="9" fill="#ffd43b"/><path transform="translate(24 28)" fill-rule="evenodd" fill="#e2501a" d="M0 0H22C33 0 40 7 40 17C40 25 35 31 28 33L40 56H27L17 35H12V56H0ZM12 10V25H21C25 25 28 22 28 17.5C28 13 25 10 21 10Z"/></svg><b>ComprasTech</b><span>Carregando…</span></div>
 
 <!-- ============ ENTRAR / CRIAR CONTA ============ -->
 <section id="vLogin" class="hide">
   <div class="lg-top"><div class="wrap">
-    <h1>Compras</h1>
+    <h1 class="brand big"><svg class="mk" viewBox="0 0 128 112" aria-hidden="true"><path d="M8 26a18 18 0 0 1 18-18h56l38 48-38 48H26a18 18 0 0 1-18-18z" fill="#ffffff"/><circle cx="94" cy="56" r="9" fill="#ffd43b"/><path transform="translate(24 28)" fill-rule="evenodd" fill="#e2501a" d="M0 0H22C33 0 40 7 40 17C40 25 35 31 28 33L40 56H27L17 35H12V56H0ZM12 10V25H21C25 25 28 22 28 17.5C28 13 25 10 21 10Z"/></svg><span>ComprasTech</span></h1>
     <p>Sua lista de mercado com preço de cada item, total do carrinho e a família marcando junto.</p>
     <div class="tag"><small>No carrinho</small><b>R$ 187,40</b></div>
   </div></div>
@@ -43,6 +44,7 @@
       <p class="msg" id="lgMsg" role="status"></p>
       <p class="note hide" id="lgDemo">Modo demonstração: os dados ficam só neste aparelho até o site ser ligado ao Supabase. Qualquer e-mail e senha servem.</p>
     </form>
+    <footer class="cred"><svg class="mkc" viewBox="0 0 128 112" aria-hidden="true"><path d="M8 26a18 18 0 0 1 18-18h56l38 48-38 48H26a18 18 0 0 1-18-18z" fill="#e2501a"/><circle cx="94" cy="56" r="9" fill="#ffd43b"/><path transform="translate(24 28)" fill-rule="evenodd" fill="#ffffff" d="M0 0H22C33 0 40 7 40 17C40 25 35 31 28 33L40 56H27L17 35H12V56H0ZM12 10V25H21C25 25 28 22 28 17.5C28 13 25 10 21 10Z"/></svg><span>Desenvolvido por <b>Robson Silva</b> · Rob Tech</span></footer>
   </div>
 </section>
 
@@ -50,12 +52,13 @@
 <section id="vApp" class="hide">
   <header class="top"><div class="wrap">
     <div class="hr">
-      <button class="lsel" id="bListas" aria-label="Trocar de lista"><span id="lNome">Lista</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="brand"><svg class="mk" viewBox="0 0 128 112" role="img" aria-label="ComprasTech"><path d="M8 26a18 18 0 0 1 18-18h56l38 48-38 48H26a18 18 0 0 1-18-18z" fill="#ffffff"/><circle cx="94" cy="56" r="9" fill="#ffd43b"/><path transform="translate(24 28)" fill-rule="evenodd" fill="#e2501a" d="M0 0H22C33 0 40 7 40 17C40 25 35 31 28 33L40 56H27L17 35H12V56H0ZM12 10V25H21C25 25 28 22 28 17.5C28 13 25 10 21 10Z"/></svg><span>ComprasTech</span></div>
       <div class="hbt">
         <button class="ico" id="bShare" aria-label="Compartilhar lista"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.4.1 4 1.6 4.5 4.3"/></svg><i class="dot"></i></button>
         <button class="ico" id="bConta" aria-label="Minha conta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.5 20c.8-3.8 3.7-6 7.5-6s6.7 2.2 7.5 6"/></svg></button>
       </div>
     </div>
+    <button class="lsel" id="bListas" aria-label="Trocar de lista"><span id="lNome">Lista</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
     <div id="hLista">
       <div class="tag"><small>No carrinho</small><b id="tot">R$ 0,00</b></div>
       <div class="meta"><span id="prog">0 de 0 itens pegos</span> · previsto <span class="n" id="prev">R$ 0,00</span><span id="semp"></span></div>
@@ -90,6 +93,7 @@
     </section>
     <section id="p_historico" class="hide"><div id="hist"></div></section>
     <section id="p_admin" class="hide"><div id="adm"></div></section>
+    <footer class="cred"><svg class="mkc" viewBox="0 0 128 112" aria-hidden="true"><path d="M8 26a18 18 0 0 1 18-18h56l38 48-38 48H26a18 18 0 0 1-18-18z" fill="#e2501a"/><circle cx="94" cy="56" r="9" fill="#ffd43b"/><path transform="translate(24 28)" fill-rule="evenodd" fill="#ffffff" d="M0 0H22C33 0 40 7 40 17C40 25 35 31 28 33L40 56H27L17 35H12V56H0ZM12 10V25H21C25 25 28 22 28 17.5C28 13 25 10 21 10Z"/></svg><span>Desenvolvido por <b>Robson Silva</b> · Rob Tech</span></footer>
   </div></main>
 
   <nav class="bnav" aria-label="Seções">

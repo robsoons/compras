@@ -495,6 +495,7 @@ function abrirConta() {
     <p class="note">${dados.modo === 'demo' ? 'Modo demonstração: os dados ficam só neste aparelho.' : 'Seus dados ficam salvos na nuvem e aparecem em qualquer aparelho.'}</p>
     <h3>Usar como aplicativo</h3>
     <p class="note">No iPhone: abra o site no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". No Android: menu do Chrome, "Adicionar à tela inicial".</p>
+    <p class="note" style="margin-top:14px">ComprasTech · desenvolvido por <b>Robson Silva</b> (Rob Tech)</p>
     <div class="pa"><button type="button" class="btn" id="bSenha">Trocar senha</button><button type="button" class="btn" id="shX">Fechar</button><button type="button" class="btn dan" id="bSair">Sair da conta</button></div>`);
 }
 
@@ -878,7 +879,7 @@ pn.addEventListener('click', async (e) => {
     case 'bSenha': abrirNovaSenha(false); break;
     case 'shConv': {
       const l = listaAtual();
-      enviarTexto(`Entre na minha lista "${l.nome}" no app Compras:\n1. Abra ${location.origin + location.pathname}\n2. Crie sua conta\n3. Toque no nome da lista, em cima, e use o código ${l.codigo}`, 'Convite copiado.');
+      enviarTexto(`Entre na minha lista "${l.nome}" no ComprasTech:\n1. Abra ${location.origin + location.pathname}\n2. Crie sua conta\n3. Toque no nome da lista, em cima, e use o código ${l.codigo}`, 'Convite copiado.');
       break;
     }
     case 'lDel': {
@@ -1016,7 +1017,7 @@ async function trataSessao(u) {
   try {
     dados = await criarDados();
   } catch (e) {
-    $('boot').innerHTML = '<b>Compras</b><span>Não deu pra conectar. Verifique a internet e recarregue.</span>';
+    $('boot').innerHTML = '<b>ComprasTech</b><span>Não deu pra conectar. Verifique a internet e recarregue.</span>';
     return;
   }
   dados.aoMudarSessao(aoMudarSessao);
