@@ -31,7 +31,7 @@ const thumb = (x, c) => {
   const s = fotoSrc(x.foto_url);
   return s
     ? `<img class="${c}" src="${esc(s)}" alt="" loading="lazy">`
-    : `<span class="${c}">${esc((x.nome || '?').trim().charAt(0).toUpperCase() || '?')}</span>`;
+    : `<span class="${c} emo" aria-hidden="true">${icone(x)}</span>`;
 };
 
 const ICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -41,7 +41,7 @@ const IPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 // Corredores do mercado e palavras que ajudam a adivinhar cada um.
 const CATS = ['Hortifrúti', 'Açougue', 'Padaria', 'Frios e laticínios', 'Mercearia', 'Bebidas', 'Biscoitos e doces', 'Congelados', 'Limpeza', 'Higiene', 'Bebê', 'Outros'];
 const PALAVRAS = {
-  'Hortifrúti': 'banana,maçã,laranja,limão,tomate,cebola,cebola roxa,alho,batata,cenoura,alface,cheiro verde,coentro,salsa,cebolinha,melancia,mamão,abacaxi,uva,pepino,pimentão,repolho,couve,fruta,verdura,legume,manga,morango,abóbora,mandioca,aipim,beterraba,ovo,ovos',
+  'Hortifrúti': 'banana,maçã,laranja,limão,limões,tomate,cebola,cebola roxa,alho,batata,cenoura,alface,cheiro verde,coentro,salsa,cebolinha,melancia,mamão,abacaxi,uva,pepino,pimentão,repolho,couve,fruta,verdura,legume,manga,morango,abóbora,mandioca,aipim,beterraba,ovo,ovos',
   'Açougue': 'carne,carne moída,frango,peixe,linguiça,bife,costela,patinho,alcatra,picanha,coxa,sobrecoxa,peito de frango,bacon,filé',
   'Padaria': 'pão,pães,bisnaguinha,bolo,torrada,pão de forma',
   'Frios e laticínios': 'leite,leitinho,leite integral,queijo,presunto,requeijão,iogurte,manteiga,margarina,creme de leite,nata,mussarela,muçarela,peito de peru,salame,danone',
@@ -63,6 +63,61 @@ const adivinha = (nome) => {
   return r ? r[0] : 'Outros';
 };
 const catDe = (x) => (CATS.includes(x.categoria) ? x.categoria : 'Outros');
+// Ícone de cada produto: procura pelo nome; se não achar, usa o do corredor.
+const ICONES = {
+  '🥛': 'leite,leite integral,leite desnatado,leitinho,leite em po',
+  '🥫': 'leite condensado,creme de leite,extrato de tomate,molho de tomate,ervilha,seleta,lata,enlatado',
+  '🧀': 'queijo,mussarela,muçarela,requeijão,parmesão,cream cheese,ricota',
+  '🥓': 'presunto,bacon,salame,peito de peru,mortadela,frios',
+  '🧈': 'manteiga,margarina',
+  '🥚': 'ovo,ovos',
+  '🥣': 'iogurte,danone,granola,cereal,sucrilhos,aveia',
+  '🍞': 'pão,pães,pão de forma,bisnaguinha,torrada,pão francês',
+  '🎂': 'bolo',
+  '🥩': 'carne,carne moída,bife,picanha,alcatra,patinho,costela,filé,acém,maminha,fraldinha',
+  '🍗': 'frango,coxa,sobrecoxa,peito de frango,asa,coxinha da asa',
+  '🐟': 'peixe,atum,sardinha,tilápia,salmão,bacalhau,camarão',
+  '🌭': 'linguiça,salsicha,calabresa',
+  '🍌': 'banana', '🍎': 'maçã', '🍊': 'laranja,tangerina,mexerica', '🍋': 'limão,limões',
+  '🍅': 'tomate', '🧅': 'cebola,cebola roxa', '🧄': 'alho', '🥔': 'batata,batata doce,mandioca,aipim',
+  '🥕': 'cenoura,beterraba', '🥬': 'alface,couve,repolho,rúcula,agrião,espinafre,verdura',
+  '🌿': 'cheiro verde,coentro,salsa,salsinha,cebolinha,hortelã,manjericão',
+  '🍉': 'melancia', '🍈': 'melão', '🥭': 'manga', '🍍': 'abacaxi', '🍇': 'uva', '🥒': 'pepino,abobrinha',
+  '🫑': 'pimentão', '🍓': 'morango', '🎃': 'abóbora', '🥑': 'abacate', '🍐': 'pera', '🥝': 'kiwi',
+  '🍑': 'pêssego', '🥥': 'coco', '🌽': 'milho,milho verde', '🍄': 'cogumelo,champignon', '🍎 ': 'fruta',
+  '🍚': 'arroz', '🫘': 'feijão,lentilha,grão de bico', '🌾': 'farinha,farinha de trigo,fubá,trigo,farofa,massa para tapioca,tapioca,polvilho',
+  '🧂': 'sal,tempero,caldo,sazon,orégano,pimenta,colorau', '🍬': 'açúcar,bala,doce,pirulito,adoçante',
+  '🫗': 'óleo,óleo de cozinha,óleo de soja', '🫒': 'azeite,azeitona', '🍯': 'mel,geleia', '🥜': 'amendoim,paçoca',
+  '🥫 ': 'maionese,ketchup,mostarda,vinagre',
+  '🍝': 'macarrão,massa,espaguete,miojo,lasanha,nhoque', '🍕': 'pizza', '🍔': 'hambúrguer,hamburguer',
+  '🍟': 'batata palito,batata frita', '🍿': 'pipoca', '🍫': 'chocolate,nescau,nescauzinho,achocolatado,toddy,toddynho',
+  '🍪': 'biscoito,bolacha,passatempo,cookie,wafer,rosquinha', '🥨': 'salgadinho,fandangos,chips,doritos,ruffles,cheetos',
+  '🍮': 'gelatina,pudim', '🍨': 'sorvete,picolé', '🧊': 'gelo,congelado,polpa,nuggets',
+  '☕': 'café,cafe', '🍵': 'chá', '🧃': 'suco,suco de uva,suco de caixa,suco de laranja', '🥤': 'refrigerante,coca,guaraná,refri',
+  '💧': 'água,agua,água mineral', '🍺': 'cerveja', '🍷': 'vinho', '⚡': 'energético',
+  '🧽': 'esponja,detergente,limpador,multiuso,lustra móveis,palha de aço,bombril', '🧺': 'sabão,sabão em pó,sabão líquido,amaciante',
+  '🧴': 'desinfetante,água sanitária,cloro,álcool,shampoo,xampu,condicionador,hidratante,desodorante,protetor solar,creme',
+  '🧻': 'papel higiênico,papel toalha,guardanapo,lenço de papel', '🗑️': 'saco de lixo',
+  '🧼': 'sabonete,sabonete líquido', '🪥': 'escova de dente,pasta de dente,creme dental,fio dental,enxaguante',
+  '🌸': 'absorvente', '🪒': 'barbeador,lâmina,gilete',
+  '🍼': 'mamadeira,papinha,leite em pó infantil,fórmula', '👶': 'fralda,fraldas,lenço umedecido,pomada de assadura',
+  '💊': 'remédio,dipirona,paracetamol,vitamina', '🐶': 'ração,petisco', '🐾': 'areia de gato,areia',
+  '💡': 'lâmpada', '🔋': 'pilha,bateria', '🕯️': 'vela', '🔥': 'carvão,fósforo,isqueiro,gás',
+};
+const ICONE_CAT = {
+  'Hortifrúti': '🥬', 'Açougue': '🥩', 'Padaria': '🥖', 'Frios e laticínios': '🧀', 'Mercearia': '🥫', 'Bebidas': '🥤',
+  'Biscoitos e doces': '🍪', 'Congelados': '🧊', 'Limpeza': '🧽', 'Higiene': '🧼', 'Bebê': '🍼', 'Outros': '🛒',
+};
+const REGRAS_IC = Object.entries(ICONES)
+  .flatMap(([e, s]) => s.split(',').map((p) => [e.trim(), norm(p)]))
+  .filter((r) => r[1])
+  .sort((a, b) => b[1].length - a[1].length);
+const icone = (x) => {
+  const n = ' ' + norm(x.nome).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const r = REGRAS_IC.find(([, p]) => n.includes(' ' + p + ' ') || n.includes(' ' + p + 's ') || n.includes(' ' + p + 'es '));
+  return r ? r[0] : (ICONE_CAT[catDe(x)] || '🛒');
+};
+
 
 // ---------- 2. Estado ----------
 const E = { user: null, listas: [], listaId: null, itens: [], membros: [], freq: [], compras: null, view: 'lista', fCat: 'Todas', unsub: null,
@@ -165,7 +220,7 @@ function renderLista() {
   const tot = done.reduce((s, x) => s + linha(x), 0);
   let h = pend.length
     ? `<div class="sec"><span>Falta pegar (${pend.length})</span></div>` +
-      grupos.map(([c, xs]) => `<div class="cat">${esc(c)}</div><div class="grp" data-cat="${esc(c)}">${xs.map(linhaItem).join('')}</div>`).join('')
+      grupos.map(([c, xs]) => `<div class="cat"><span class="ce" aria-hidden="true">${ICONE_CAT[c] || ''}</span>${esc(c)}</div><div class="grp" data-cat="${esc(c)}">${xs.map(linhaItem).join('')}</div>`).join('')
     : '<p class="empty">Tudo pego! Toque em Finalizar compra para guardar no histórico.</p>';
   if (done.length) h += `<div class="sec"><span>No carrinho (${done.length})</span><span class="n">${fmt(tot)}</span></div><div>${done.map(linhaItem).join('')}</div>`;
   el.innerHTML = h;
@@ -241,7 +296,7 @@ function renderSug() {
   const q = norm($('aN').value), el = $('sug');
   if (E.view !== 'lista' || q.length < 2) { el.innerHTML = ''; return; }
   const fs = E.freq.filter((f) => norm(f.nome + ' ' + f.marca).includes(q)).slice(0, 8);
-  el.innerHTML = fs.map((f) => `<button type="button" class="chip" data-f="${esc(f.id)}">${esc(f.nome)}</button>`).join('');
+  el.innerHTML = fs.map((f) => `<button type="button" class="chip" data-f="${esc(f.id)}"><span class="ce" aria-hidden="true">${icone(f)}</span>${esc(f.nome)}</button>`).join('');
 }
 
 // ---------- 4. Ações ----------

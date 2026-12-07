@@ -227,3 +227,11 @@ main{padding:4px 0 calc(110px + var(--safeB))}
 .ustats small{display:block;color:var(--mute);font-size:12px}
 .ustats b{font-size:20px}
 .aviso{background:var(--card);border:1px dashed var(--or);border-radius:12px;padding:8px 12px;font-size:14px;margin:10px 0}
+
+/* ---------- ícones dos produtos ---------- */
+.emo{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-weight:400;line-height:1;background:light-dark(#fff3e8,#2d241c)!important}
+.th.emo{font-size:26px}
+.fc .ph.emo{font-size:52px}
+.phb .th.emo{font-size:46px}
+.ce{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;margin-right:6px;font-size:1.05em}
+.sug .chip::before{content:none}
