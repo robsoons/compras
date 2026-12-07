@@ -16,6 +16,7 @@ Funciona no navegador do celular e do computador. No celular você pode "instala
 - **Corredores:** o site adivinha o corredor de cada item (Hortifrúti, Açougue, Limpeza...) e agrupa a lista por eles.
 - **Frequentes:** os produtos que você sempre compra ficam guardados com foto, marca e o último preço que você pagou. Um toque coloca o produto na lista.
 - **Pagamento e limite:** cada lista pode ter uma forma de pagamento (vale-alimentação, crédito, débito, Pix, dinheiro…) e um limite. A barra no topo mostra quanto ainda cabe e avisa ao chegar em 80% e ao passar do limite. Os cartões ficam guardados em "Meus cartões", com limite por mês. Rode o `supabase/pagamento.sql` depois do `schema.sql`.
+- **Dividir a conta:** informe o total e quantas pessoas, e marque de quem é cada item que não é de todos (uma cerveja, um doce). O site calcula quanto cada um paga, sem perder centavo, e manda a divisão pelo WhatsApp. Funciona na lista e em cada compra do histórico.
 - **Histórico:** em "Finalizar compra" o total fica salvo. A aba Histórico mostra quanto você gastou em cada mês, a média por compra e o que entrou em cada uma.
 - **Administração:** quem é administrador ganha a aba **Admin**, com os números do site, os novos usuários por dia e a lista de todos os usuários e listas. Dali dá pra bloquear ou apagar contas e abrir a lista de qualquer pessoa. Pra criar a área de administração, rode o `supabase/admin.sql` depois do `schema.sql`. O começo do arquivo mostra como tornar alguém administrador.
 

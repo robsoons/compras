@@ -330,7 +330,7 @@ async function renderHist() {
     <div class="sec"><span>Compras</span></div>
     ${E.compras.map((c) => `<details class="cp"><summary><span><b>${esc(c.lista_nome || 'Compra')}</b><small>${esc(new Date(c.feita_em).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }))} · ${esc(c.qtd_itens)} itens${c.pag_tipo ? ' · ' + esc(pagTexto(c.pag_tipo, c.pag_nome)) : ''}</small></span><b class="n">${fmt(c.total)}</b></summary>
       <ul>${(Array.isArray(c.itens) ? c.itens : []).map((i) => `<li><span>${esc(i.nome)}${i.qtd > 1 ? ' (' + esc(i.qtd) + ')' : ''}</span><span class="n">${Number(i.preco) ? fmt(Number(i.preco) * (i.qtd || 1)) : '—'}</span></li>`).join('')}</ul>
-      ${c.user_id === E.user.id ? `<button class="btn dan sm" data-del="${esc(c.id)}">Apagar do histórico</button>` : ''}</details>`).join('')}`;
+      <div class="pa" style="margin:0 0 12px"><button class="btn sm" data-dvc="${esc(c.id)}">Dividir esta compra</button>${c.user_id === E.user.id ? `<button class="btn dan sm" data-del="${esc(c.id)}">Apagar do histórico</button>` : ''}</div></details>`).join('')}`;
 }
 
 // Histórico: quanto saiu de cada forma de pagamento neste mês
@@ -470,7 +470,7 @@ async function anexaFoto(file) {
 
 // ----- painel de baixo -----
 function painel(html) { $('toast').classList.add('hide'); $('pn').innerHTML = html; $('sh').classList.remove('hide'); }
-function fecha() { $('sh').classList.add('hide'); editando = null; }
+function fecha() { $('sh').classList.add('hide'); editando = null; DV = null; }
 
 function abrirItem(x, { novo = false, tipo = 'item', deFoto = false } = {}) {
   editando = { tipo, novo, row: { ...x }, catManual: !novo };
@@ -776,6 +776,103 @@ async function salvarPagamento(tirar) {
   } else $('pgOk').disabled = false;
 }
 
+
+// ----- dividir a conta -----
+// Cada item é dividido entre as pessoas marcadas nele (nenhuma marcada = todos).
+// O que sobra do total, sem item, é dividido entre todos.
+let DV = null;
+const ehVoce = () => (E.user && E.user.nome) || 'Eu';
+function nomesSalvos() { try { return JSON.parse(localStorage.getItem('compras_div_nomes') || '[]'); } catch (e) { return []; } }
+function guardaNomes() { try { localStorage.setItem('compras_div_nomes', JSON.stringify(DV.pessoas)); } catch (e) { /* ok */ } }
+
+function abrirDivisao(fonte) {
+  let itens, total, titulo;
+  if (fonte === 'lista') {
+    const l = listaAtual(), pegos = E.itens.filter((x) => x.pego);
+    const base = (pegos.length ? pegos : E.itens).filter((x) => x.preco);
+    itens = base.map((x) => ({ nome: x.nome + ((x.qtd || 1) > 1 ? ' (' + x.qtd + ')' : ''), valor: Math.round(linha(x) * 100) / 100, quem: [] }));
+    total = itens.reduce((s, x) => s + x.valor, 0);
+    titulo = l ? l.nome : 'Compra';
+  } else {
+    const c = fonte;
+    itens = (Array.isArray(c.itens) ? c.itens : []).filter((i) => Number(i.preco))
+      .map((i) => ({ nome: i.nome + ((i.qtd || 1) > 1 ? ' (' + i.qtd + ')' : ''), valor: Math.round(Number(i.preco) * (i.qtd || 1) * 100) / 100, quem: [] }));
+    total = Number(c.total) || 0;
+    titulo = (c.lista_nome || 'Compra') + ' de ' + new Date(c.feita_em).toLocaleDateString('pt-BR');
+  }
+  const salvos = nomesSalvos();
+  const n = Math.max(2, Math.min(salvos.length || 2, 20));
+  DV = { titulo, total: Math.round(total * 100) / 100, itens, pessoas: Array.from({ length: n }, (_, i) => salvos[i] || (i === 0 ? ehVoce() : 'Pessoa ' + (i + 1))) };
+  painel(`<h2 id="shT">Dividir a conta</h2>
+    <p class="note" style="margin-bottom:10px">${esc(DV.titulo)}</p>
+    <div class="two">
+      <label class="fl">Valor total<input id="dvTot" inputmode="decimal" value="${esc(ed(DV.total))}" placeholder="0,00"></label>
+      <div class="fl">Pessoas<div class="stp"><button type="button" class="btn" data-dv="-1" aria-label="Menos uma pessoa">−</button><input id="dvN" type="number" inputmode="numeric" min="1" max="20" value="${DV.pessoas.length}" aria-label="Quantidade de pessoas"><button type="button" class="btn" data-dv="1" aria-label="Mais uma pessoa">+</button></div></div>
+    </div>
+    <h3>Quem participa</h3>
+    <div class="dvp" id="dvPes"></div>
+    <h3>De quem é cada item</h3>
+    <p class="note" style="margin:-2px 0 8px">Sem ninguém marcado, o item é dividido entre todos. Se foi só de alguém (uma bebida, um doce…), toque no nome de quem consumiu.</p>
+    <div id="dvItens"></div>
+    <form class="dvx" id="fDvExtra"><input id="dvxN" placeholder="Outro item individual (ex.: Cerveja)" maxlength="40" aria-label="Nome do item"><input id="dvxV" inputmode="decimal" placeholder="R$" aria-label="Valor"><button class="btn">Pôr</button></form>
+    <h3>Quanto cada um paga</h3>
+    <div id="dvRes" class="dvr"></div>
+    <div class="pa"><button type="button" class="btn" id="shX">Fechar</button><button type="button" class="btn pri" id="dvEnvia">Enviar a divisão</button></div>`);
+  desenhaPessoas(); desenhaItensDv(); calculaDv();
+}
+
+function desenhaPessoas() {
+  $('dvPes').innerHTML = DV.pessoas.map((p, i) => `<input data-pi="${i}" value="${esc(p)}" maxlength="24" aria-label="Nome da pessoa ${i + 1}">`).join('');
+}
+function desenhaItensDv() {
+  const ini = (p) => esc(p.trim().split(/\s+/)[0] || '?');
+  $('dvItens').innerHTML = DV.itens.length ? DV.itens.map((it, k) => `<div class="dvi">
+      <div class="dvh"><span>${esc(it.nome)}</span><b class="n">${fmt(it.valor)}</b>${it.extra ? `<button type="button" class="lnk sm" data-dxr="${k}" aria-label="Tirar ${esc(it.nome)}">tirar</button>` : ''}</div>
+      <div class="chips wrap">${DV.pessoas.map((p, i) => `<button type="button" class="chip sm${it.quem.includes(i) ? ' on' : ''}" data-it="${k}" data-ip="${i}" aria-pressed="${it.quem.includes(i)}">${ini(p)}</button>`).join('')}</div>
+    </div>`).join('') : '<p class="note">Nenhum item com preço. Use o campo abaixo pra pôr algo individual, ou só divida o total.</p>';
+}
+
+// Divide em centavos sem perder nenhum: quem fica com as sobras são os primeiros.
+function partes(valorCent, idx) {
+  const out = {}, n = idx.length;
+  if (!n) return out;
+  const base = Math.trunc(valorCent / n);
+  let resto = valorCent - base * n;
+  idx.forEach((i) => { out[i] = base + (resto > 0 ? 1 : resto < 0 ? -1 : 0); if (resto > 0) resto--; else if (resto < 0) resto++; });
+  return out;
+}
+function calculaDv() {
+  const n = DV.pessoas.length, todos = [...Array(n).keys()];
+  const cent = Array(n).fill(0), so = Array.from({ length: n }, () => []);
+  let somaItens = 0;
+  DV.itens.forEach((it) => {
+    const quem = it.quem.filter((i) => i < n), alvo = quem.length ? quem : todos, v = Math.round(it.valor * 100);
+    somaItens += v;
+    const p = partes(v, alvo);
+    alvo.forEach((i) => { cent[i] += p[i]; if (quem.length) so[i].push(it.nome + (quem.length > 1 ? ' (dividido)' : '')); });
+  });
+  const totCent = Math.round(DV.total * 100), resto = totCent - somaItens;
+  const pr = partes(resto, todos);
+  todos.forEach((i) => { cent[i] += pr[i]; });
+  DV.res = todos.map((i) => ({ nome: DV.pessoas[i], valor: cent[i] / 100, so: so[i] }));
+  const aviso = resto < 0 ? `<p class="note alto">Os itens somam ${fmt(somaItens / 100)}, mais que o total digitado. Confira o valor total.</p>` : '';
+  $('dvRes').innerHTML = aviso + DV.res.map((r) => `<div class="dvl"><span><b>${esc(r.nome)}</b>${r.so.length ? `<small>inclui ${esc(r.so.join(', '))}</small>` : ''}</span><b class="n">${fmt(r.valor)}</b></div>`).join('') +
+    `<div class="dvl tot"><span>Total</span><b class="n">${fmt(DV.total)}</b></div>`;
+}
+function mudaPessoas(n) {
+  n = Math.max(1, Math.min(20, n || 1));
+  while (DV.pessoas.length < n) DV.pessoas.push(DV.pessoas.length === 0 ? ehVoce() : 'Pessoa ' + (DV.pessoas.length + 1));
+  DV.pessoas.length = n;
+  DV.itens.forEach((it) => { it.quem = it.quem.filter((i) => i < n); });
+  $('dvN').value = n;
+  desenhaPessoas(); desenhaItensDv(); calculaDv(); guardaNomes();
+}
+function textoDivisao() {
+  return `Divisão: ${DV.titulo}\nTotal: ${fmt(DV.total)} · ${DV.pessoas.length} pessoas\n\n` +
+    DV.res.map((r) => `• ${r.nome}: ${fmt(r.valor)}${r.so.length ? ' (inclui ' + r.so.join(', ') + ')' : ''}`).join('\n') +
+    '\n\nFeito no ComprasTech';
+}
+
 // ----- administração -----
 const dataBR = (d) => (d ? new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
 const quando = (d) => {
@@ -894,6 +991,10 @@ $('bListas').onclick = abrirListas;
 $('bShare').onclick = abrirShare;
 $('bConta').onclick = abrirConta;
 $('bFim').onclick = abrirFinalizar;
+$('bDiv').onclick = () => {
+  if (!E.itens.some((x) => x.preco)) { toast('Ponha o preço dos itens pra dividir, ou digite o total no próximo passo.'); }
+  abrirDivisao('lista');
+};
 $('bPag').onclick = abrirPagamento;
 $('bEnvia').onclick = () => {
   const l = listaAtual(), p = E.itens.filter((x) => !x.pego);
@@ -1013,6 +1114,8 @@ $('freq').addEventListener('click', (e) => {
 
 // Histórico: apagar uma compra (toque duas vezes)
 $('hist').addEventListener('click', async (e) => {
+  const dv = e.target.closest('[data-dvc]');
+  if (dv) { const c = E.compras.find((x) => x.id === dv.dataset.dvc); if (c) abrirDivisao(c); return; }
   const b = e.target.closest('[data-del]');
   if (!b) return;
   if (!b.dataset.c) { b.dataset.c = '1'; b.textContent = 'Toque de novo para apagar'; return; }
@@ -1042,6 +1145,17 @@ const pn = $('pn');
 pn.addEventListener('click', async (e) => {
   const lr = e.target.closest('[data-l]');
   if (lr) { fecha(); abrirLista(lr.dataset.l); return; }
+  const ipb = e.target.closest('[data-ip]');
+  if (ipb && DV) {
+    const it = DV.itens[+ipb.dataset.it], i = +ipb.dataset.ip;
+    it.quem = it.quem.includes(i) ? it.quem.filter((x) => x !== i) : [...it.quem, i];
+    ipb.classList.toggle('on'); ipb.setAttribute('aria-pressed', it.quem.includes(i));
+    calculaDv(); return;
+  }
+  const dvb = e.target.closest('[data-dv]');
+  if (dvb && DV) { mudaPessoas(DV.pessoas.length + Number(dvb.dataset.dv)); return; }
+  const dxr = e.target.closest('[data-dxr]');
+  if (dxr && DV) { DV.itens.splice(+dxr.dataset.dxr, 1); desenhaItensDv(); calculaDv(); return; }
   const tp = e.target.closest('[data-tp]');
   if (tp) { editPag.tipo = tp.dataset.tp; editPag.forma_id = null; $('pgNovo').classList.remove('hide'); marcaChips(); infoCartao(); return; }
   const fmc = e.target.closest('[data-fm]');
@@ -1085,6 +1199,7 @@ pn.addEventListener('click', async (e) => {
     }
     case 'fOk': finalizar(); break;
     case 'pgOk': salvarPagamento(false); break;
+    case 'dvEnvia': enviarTexto(textoDivisao(), 'Divisão copiada. É só colar no WhatsApp.'); break;
     case 'pgTira': salvarPagamento(true); break;
     case 'pgApagaCartao': {
       const id = editPag && editPag.forma_id;
@@ -1160,6 +1275,12 @@ pn.addEventListener('submit', async (e) => {
     if (ls) E.listas = ls;
     fecha(); abrirLista(id);
     toast('Você entrou na lista.');
+  } else if (f.id === 'fDvExtra') {
+    const n = $('dvxN').value.trim(), v = num($('dvxV').value);
+    if (!n || !v) { toast('Escreva o item e o valor.'); return; }
+    DV.itens.push({ nome: n, valor: v, quem: [], extra: true });
+    $('dvxN').value = ''; $('dvxV').value = '';
+    desenhaItensDv(); calculaDv();
   } else if (f.id === 'fSenha') {
     const a = $('ns1').value, c = $('ns2').value, msg = $('nsMsg');
     if (a.length < 6) { msg.textContent = 'A senha precisa de pelo menos 6 caracteres.'; return; }
@@ -1174,9 +1295,13 @@ pn.addEventListener('submit', async (e) => {
   }
 });
 pn.addEventListener('input', (e) => {
+  if (DV && e.target.id === 'dvTot') { DV.total = num(e.target.value); calculaDv(); }
+  if (DV && e.target.id === 'dvN' && e.target.value) mudaPessoas(parseInt(e.target.value, 10));
+  if (DV && e.target.dataset.pi !== undefined) { DV.pessoas[+e.target.dataset.pi] = e.target.value.trim() || 'Pessoa ' + (+e.target.dataset.pi + 1); calculaDv(); }
   if (e.target.id === 'eN' && editando && !editando.catManual) $('eC').value = adivinha(e.target.value);
 });
 pn.addEventListener('change', (e) => {
+  if (DV && e.target.dataset.pi !== undefined) { desenhaItensDv(); guardaNomes(); }
   if (e.target.id === 'eC' && editando) editando.catManual = true;
   if (e.target.id === 'pgSalvar') $('pgMensalL').classList.toggle('hide', !e.target.checked);
 });
