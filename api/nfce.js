@@ -105,7 +105,7 @@ module.exports = async (req, res) => {
   try {
     alvo = new URL(bruto.startsWith('http') ? bruto : 'https://' + bruto);
   } catch (e) {
-    return res.status(400).json({ erro: 'Não reconheci o código. Aponte a câmera pro QR Code do cupom.' });
+    return res.status(400).json({ erro: 'Não reconheci o código. Aponte a câmera pro QR Code do cupom.', ...(req.query.teste ? { recebido: String(req.url).slice(0, 300) } : {}) });
   }
   if (!HOSTS.includes(alvo.hostname.toLowerCase())) {
     return res.status(400).json({ erro: 'Esse QR Code não é de uma nota fiscal que o ComprasTech já lê (por enquanto: Santa Catarina).', host: alvo.hostname });
