@@ -95,6 +95,8 @@ function cabecalho(html, t) {
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  const qs = new URL(req.url || '/', 'http://x').searchParams;
+  req.query = { ...(req.query || {}), u: qs.get('u') || qs.get('url') || (req.query && req.query.u), teste: qs.get('teste') || (req.query && req.query.teste) };
   // ?teste=1 responde sempre 200, pra conferir o diagnóstico pelo navegador
   if (req.query && req.query.teste) { const st = res.status.bind(res); res.status = () => st(200); }
   const bruto = String((req.query && (req.query.u || req.query.url)) || '').trim();
