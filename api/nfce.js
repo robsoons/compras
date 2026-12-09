@@ -96,7 +96,9 @@ function cabecalho(html, t) {
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const qs = new URL(req.url || '/', 'http://x').searchParams;
-  req.query = { ...(req.query || {}), u: qs.get('u') || qs.get('url') || (req.query && req.query.u), teste: qs.get('teste') || (req.query && req.query.teste) };
+  // u = conteúdo inteiro do QR Code; ou chave = só o parâmetro p de uma nota de SC
+  const chave = qs.get('chave');
+  req.query = { ...(req.query || {}), u: qs.get('u') || qs.get('url') || (req.query && req.query.u) || (chave ? 'https://sat.sef.sc.gov.br/nfce/consulta?p=' + chave : ''), teste: qs.get('teste') || (req.query && req.query.teste) };
   // ?teste=1 responde sempre 200, pra conferir o diagnóstico pelo navegador
   if (req.query && req.query.teste) { const st = res.status.bind(res); res.status = () => st(200); }
   let bruto = String((req.query && (req.query.u || req.query.url)) || '').trim();
