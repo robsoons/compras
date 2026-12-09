@@ -99,7 +99,8 @@ module.exports = async (req, res) => {
   req.query = { ...(req.query || {}), u: qs.get('u') || qs.get('url') || (req.query && req.query.u), teste: qs.get('teste') || (req.query && req.query.teste) };
   // ?teste=1 responde sempre 200, pra conferir o diagnóstico pelo navegador
   if (req.query && req.query.teste) { const st = res.status.bind(res); res.status = () => st(200); }
-  const bruto = String((req.query && (req.query.u || req.query.url)) || '').trim();
+  let bruto = String((req.query && (req.query.u || req.query.url)) || '').trim();
+  if (/^https?%3A/i.test(bruto)) { try { bruto = decodeURIComponent(bruto); } catch (e) { /* segue */ } }
   let alvo;
   try {
     alvo = new URL(bruto.startsWith('http') ? bruto : 'https://' + bruto);
