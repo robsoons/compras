@@ -148,6 +148,9 @@ async function nuvem() {
     async adminBloquear(id, bloquear) { ok(await sb.rpc('admin_bloquear', { p_user: id, p_bloquear: bloquear })); },
     async adminApagar(id) { ok(await sb.rpc('admin_apagar', { p_user: id })); },
 
+    async cupomStatus() { return ok(await sb.rpc('cupom_status')); },
+    async cupomConfig() { return ok(await sb.from('cupom_config').select('*').eq('id', 1).single()); },
+    async salvarCupomConfig(c) { ok(await sb.from('cupom_config').update(c).eq('id', 1)); },
     // Lê a foto de um cupom fiscal (a IA roda no servidor, em /api/cupom)
     async lerCupom(dataUrl) {
       const { data } = await sb.auth.getSession();
@@ -282,6 +285,7 @@ function demo() {
     async apagarCompra(id) { D.compras = D.compras.filter((x) => x.id !== id); grava(); },
 
     async lerCupom() { throw new Error('A leitura de cupom funciona no site oficial, com a sua conta.'); },
+    async cupomStatus() { return null; },
 
     async enviarFoto(blob) {
       return await new Promise((ok, falha) => {

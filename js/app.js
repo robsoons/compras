@@ -892,8 +892,20 @@ function abrirCupom() {
   painel(`<h2 id="shT">Ler cupom fiscal</h2>
     <p class="note">Tire uma foto do cupom inteiro, bem de perto e com boa luz. O app lê os itens e os preços, e você confere antes de aplicar na lista.</p>
     <div class="cpdica"><span aria-hidden="true">🧾</span><div><b>Dica</b><br>Cupom comprido? Dobre ou tire a foto em duas partes, uma de cada vez.</div></div>
+    <p class="note" id="cpSaldo"></p>
     <p class="msg" id="cpMsg" role="status"></p>
     <div class="pa"><button type="button" class="btn" id="shX">Cancelar</button><button type="button" class="btn pri" id="cpFoto">Tirar foto do cupom</button></div>`);
+  dados.cupomStatus().then((s) => {
+    const el = $('cpSaldo');
+    if (!s || !el) return;
+    let txt = '', bloqueia = false;
+    if (!s.ativo) { txt = 'A leitura de cupom está desligada no momento.'; bloqueia = true; }
+    else if (!s.confirmado) { txt = 'Confirme seu e-mail pra usar a leitura de cupom.'; bloqueia = true; }
+    else if (s.restam_dia <= 0) { txt = s.site_dia >= s.total_dia ? 'A leitura de cupom atingiu o limite de hoje. Tente amanhã.' : (s.usados_mes >= s.por_mes ? `Você já leu ${s.por_mes} cupons este mês, o máximo por mês.` : `Você já leu ${s.por_dia} cupons hoje. Amanhã libera de novo.`); bloqueia = true; }
+    else txt = s.admin ? `Você é administrador: sem limite pessoal (${s.restam_dia} leituras livres no site hoje).` : `Você ainda pode ler ${s.restam_dia} ${s.restam_dia === 1 ? 'cupom' : 'cupons'} hoje (até ${s.por_mes} por mês).`;
+    el.textContent = txt;
+    if (bloqueia && $('cpFoto')) $('cpFoto').disabled = true;
+  }).catch(() => {});
 }
 
 async function leFotoCupom(file) {
@@ -986,10 +998,11 @@ const quando = (d) => {
 };
 
 async function carregaAdmin() {
-  const [n, us, ls] = await Promise.all([
+  const [n, us, ls, cc, cs] = await Promise.all([
     tenta(() => dados.adminNumeros()), tenta(() => dados.adminUsuarios()), tenta(() => dados.adminListas()),
+    dados.cupomConfig ? dados.cupomConfig().catch(() => null) : null, dados.cupomStatus().catch(() => null),
   ]);
-  E.adm = { n: n || {}, us: (us || []).map((u) => ({ ...u, gasto: Number(u.gasto) || 0 })), ls: ls || [], busca: E.adm ? E.adm.busca : '' };
+  E.adm = { n: n || {}, us: (us || []).map((u) => ({ ...u, gasto: Number(u.gasto) || 0 })), ls: ls || [], busca: E.adm ? E.adm.busca : '', cc, cs };
 }
 
 async function renderAdmin() {
@@ -1012,6 +1025,17 @@ async function renderAdmin() {
       <div><small>Compras finalizadas</small><b class="n">${esc(n.compras ?? 0)}</b><span>registradas no histórico</span></div>
       <div><small>Gasto registrado</small><b class="n">${fmt(n.gasto)}</b><span>soma de todas as compras</span></div>
     </div>
+    ${E.adm.cc ? `<div class="sec"><span>Leitura de cupom (IA)</span><span>${esc(E.adm.cs ? E.adm.cs.site_dia : 0)} de ${esc(E.adm.cc.total_dia)} hoje</span></div>
+    <form class="cpcfg" id="fCupomCfg">
+      <label class="chk"><input type="checkbox" id="ccAtivo"${E.adm.cc.ativo ? ' checked' : ''}> Leitura de cupom ligada</label>
+      <div class="cpcg">
+        <label class="fl">Por pessoa, por dia<input id="ccDia" type="number" inputmode="numeric" min="0" max="1000" value="${esc(E.adm.cc.por_dia)}"></label>
+        <label class="fl">Por pessoa, por mês<input id="ccMes" type="number" inputmode="numeric" min="0" max="10000" value="${esc(E.adm.cc.por_mes)}"></label>
+        <label class="fl">Site inteiro, por dia<input id="ccTot" type="number" inputmode="numeric" min="0" max="100000" value="${esc(E.adm.cc.total_dia)}"></label>
+      </div>
+      <p class="note">O limite do site inteiro protege contra contas falsas. Desligar para tudo na hora.</p>
+      <button class="btn pri" id="ccOk">Salvar limites</button>
+    </form>` : ''}
     <div class="sec"><span>Novos usuários por dia</span><span>últimos 14 dias</span></div>
     <div class="bars b14" role="img" aria-label="Novos usuários por dia nos últimos 14 dias">
       ${novos.map((d, i) => `<div class="bc${i === novos.length - 1 ? ' cur' : ''}"><span class="bv n">${d.n || ''}</span><div class="ba"><i style="height:${Math.max(1, (d.n / maxN) * 100).toFixed(1)}%"></i></div><span class="bl">${esc(String(d.dia).slice(8, 10))}</span></div>`).join('')}
@@ -1236,6 +1260,15 @@ $('adm').addEventListener('click', async (e) => {
   if (u) { const x = E.adm.us.find((y) => y.id === u.dataset.u); if (x) abrirUsuario(x); return; }
   const l = e.target.closest('[data-lista]');
   if (l) abrirListaAdmin(l.dataset.lista);
+});
+$('adm').addEventListener('submit', async (e) => {
+  if (e.target.id !== 'fCupomCfg') return;
+  e.preventDefault();
+  const lim = (id, max) => Math.max(0, Math.min(max, parseInt($(id).value, 10) || 0));
+  const c = { ativo: $('ccAtivo').checked, por_dia: lim('ccDia', 1000), por_mes: lim('ccMes', 10000), total_dia: lim('ccTot', 100000) };
+  $('ccOk').disabled = true;
+  if (await tenta(() => dados.salvarCupomConfig(c)) !== null) { Object.assign(E.adm.cc, c); toast(c.ativo ? 'Limites da leitura de cupom salvos.' : 'Leitura de cupom desligada.'); }
+  $('ccOk').disabled = false;
 });
 $('adm').addEventListener('input', (e) => {
   if (e.target.id !== 'admBusca') return;

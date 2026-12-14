@@ -4,7 +4,9 @@
 //
 // Precisa da variável de ambiente ANTHROPIC_API_KEY na Vercel
 // (Settings > Environment Variables). Opcional: CUPOM_MODELO.
-// Só atende quem está logado no ComprasTech (confere o token no Supabase).
+// Só atende quem está logado no ComprasTech (confere o token no Supabase)
+// e respeita os limites de uso guardados no banco (supabase/cupom.sql):
+// por pessoa por dia e por mês, do site inteiro por dia, e o liga/desliga.
 // =====================================================================
 
 const SUPABASE_URL = 'https://wkgnktarmdazanmufuuw.supabase.co';
@@ -57,7 +59,21 @@ module.exports = async (req, res) => {
   if (!m) return res.status(400).json({ erro: 'Mande a foto do cupom em JPG ou PNG.' });
   if (m[2].length > 4_000_000) return res.status(413).json({ erro: 'Foto grande demais. Tente de novo.' });
 
-  // 3. Pergunta pra IA
+  // 3. Reserva uma leitura dentro dos limites (antes de gastar com a IA)
+  let saldo;
+  try {
+    const rr = await fetch(SUPABASE_URL + '/rest/v1/rpc/cupom_reservar', {
+      method: 'POST', body: '{}', signal: AbortSignal.timeout(8000),
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    });
+    const dr = await rr.json().catch(() => ({}));
+    if (!rr.ok) return res.status(429).json({ erro: (dr && dr.message) || 'Limite de leituras atingido.' });
+    saldo = dr;
+  } catch (e) {
+    return res.status(502).json({ erro: 'Não deu pra conferir seus limites agora. Tente de novo.' });
+  }
+
+  // 4. Pergunta pra IA
   let resposta;
   try {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -84,7 +100,7 @@ module.exports = async (req, res) => {
     return res.status(504).json({ erro: 'A leitura demorou demais. Tente de novo com uma foto mais nítida.' });
   }
 
-  // 4. Confere o JSON
+  // 5. Confere o JSON
   let j;
   try { j = JSON.parse(resposta.slice(resposta.indexOf('{'), resposta.lastIndexOf('}') + 1)); } catch (e) {
     return res.status(422).json({ erro: 'Não consegui entender esse cupom. Tente uma foto mais reta e iluminada.' });
@@ -95,5 +111,6 @@ module.exports = async (req, res) => {
     qtd: n(i.qtd) || 1, un: t(i.un, 6).toUpperCase() || 'UN', unit: n(i.unit), valor: n(i.valor),
   })).filter((i) => i.nome);
   if (!itens.length) return res.status(422).json({ erro: 'Não achei itens nessa foto. Pegue o cupom inteiro, bem de perto.' });
-  res.status(200).json({ loja: t(j.loja, 80), data: t(j.data, 20), total: n(j.total), desconto: n(j.desconto), itens });
+  res.status(200).json({ loja: t(j.loja, 80), data: t(j.data, 20), total: n(j.total), desconto: n(j.desconto), itens,
+    restam_dia: saldo && saldo.restam_dia });
 };

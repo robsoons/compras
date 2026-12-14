@@ -305,3 +305,8 @@ main{padding:4px 0 calc(110px + var(--safeB))}
 .cph .n{font-size:18px}
 .cps{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;margin-top:6px;font-size:13px;color:var(--mute);font-weight:600}
 .cps select{min-height:40px;font-size:15px;padding:6px 10px}
+
+.cpcfg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px 14px}
+.cpcg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.cpcg .fl{font-size:12px}
+@media(max-width:420px){.cpcg{grid-template-columns:1fr 1fr}}

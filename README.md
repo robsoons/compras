@@ -97,6 +97,8 @@ Outra opção, sem GitHub: entre em **app.netlify.com/drop** e arraste a pasta i
 
 Sem a chave, o botão continua aparecendo, mas avisa que a leitura ainda não foi ativada.
 
+**Travas de custo** (`supabase/cupom.sql`): cada pessoa lê no máximo 5 cupons por dia e 40 por mês, e o site inteiro no máximo 200 por dia. Só quem confirmou o e-mail pode usar, e toda tentativa conta, mesmo se a foto não der certo. O administrador muda os limites ou desliga tudo na aba Admin. Pra garantia final, ponha também um limite de gasto mensal no console da Anthropic (Settings → Limits).
+
 ## Saber se o site caiu
 
 O endereço `/api/status` (por exemplo `https://comprastech.vercel.app/api/status`) testa o site e o banco de dados.
