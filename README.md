@@ -17,6 +17,7 @@ Funciona no navegador do celular e do computador. No celular você pode "instala
 - **Frequentes:** os produtos que você sempre compra ficam guardados com foto, marca e o último preço que você pagou. Um toque coloca o produto na lista.
 - **Pagamento e limite:** cada lista pode ter uma forma de pagamento (vale-alimentação, crédito, débito, Pix, dinheiro…) e um limite. A barra no topo mostra quanto ainda cabe e avisa ao chegar em 80% e ao passar do limite. Os cartões ficam guardados em "Meus cartões", com limite por mês. Rode o `supabase/pagamento.sql` depois do `schema.sql`.
 - **Dividir a conta:** informe o total e quantas pessoas, e marque de quem é cada item que não é de todos (uma cerveja, um doce). O site calcula quanto cada um paga, sem perder centavo, e manda a divisão pelo WhatsApp. Funciona na lista e em cada compra do histórico.
+- **Ler cupom fiscal:** tire foto do cupom e a IA lê os itens e preços; numa tela de conferência você liga cada item à lista, e o app preenche os preços e marca como pegos. Precisa da variável `ANTHROPIC_API_KEY` na Vercel (chave criada em console.anthropic.com).
 - **Histórico:** em "Finalizar compra" o total fica salvo. A aba Histórico mostra quanto você gastou em cada mês, a média por compra e o que entrou em cada uma.
 - **Administração:** quem é administrador ganha a aba **Admin**, com os números do site, os novos usuários por dia e a lista de todos os usuários e listas. Dali dá pra bloquear ou apagar contas e abrir a lista de qualquer pessoa. Pra criar a área de administração, rode o `supabase/admin.sql` depois do `schema.sql`. O começo do arquivo mostra como tornar alguém administrador.
 
@@ -87,6 +88,14 @@ Outra opção, sem GitHub: entre em **app.netlify.com/drop** e arraste a pasta i
 - **Android:** abra no Chrome, toque no menu **⋮** e depois em **Adicionar à tela inicial**.
 
 ---
+
+## Ativar a leitura de cupom fiscal
+
+1. Em **console.anthropic.com**, crie a conta, coloque créditos em **Billing** e crie uma chave em **API Keys**.
+2. Na Vercel, abra o projeto e vá em **Settings → Environment Variables**. Adicione `ANTHROPIC_API_KEY` com a chave e salve.
+3. Em **Deployments**, abra o último e toque em **Redeploy**.
+
+Sem a chave, o botão continua aparecendo, mas avisa que a leitura ainda não foi ativada.
 
 ## Saber se o site caiu
 

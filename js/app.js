@@ -470,7 +470,7 @@ async function anexaFoto(file) {
 
 // ----- painel de baixo -----
 function painel(html) { $('toast').classList.add('hide'); $('pn').innerHTML = html; $('sh').classList.remove('hide'); }
-function fecha() { $('sh').classList.add('hide'); editando = null; DV = null; }
+function fecha() { $('sh').classList.add('hide'); editando = null; DV = null; CP = null; }
 
 function abrirItem(x, { novo = false, tipo = 'item', deFoto = false } = {}) {
   editando = { tipo, novo, row: { ...x }, catManual: !novo };
@@ -873,6 +873,107 @@ function textoDivisao() {
     '\n\nFeito no ComprasTech';
 }
 
+
+// ----- cupom fiscal -----
+// Foto do cupom -> IA lê os itens -> tela de conferência -> preços na lista
+let CP = null;
+const UN_PESO = ['KG', 'G', 'L', 'ML', 'LT', 'MT', 'M'];
+const tokens = (s) => norm(s).replace(/[^a-z0-9 ]/g, ' ').split(' ').filter((w) => w.length > 1 && !['de', 'da', 'do', 'com', 'sem', 'para', 'pra', 'un', 'kg', 'ml'].includes(w)).map((w) => w.replace(/(oes|aes|es|s)$/, ''));
+function parecido(a, b) {
+  const ta = tokens(a), tb = new Set(tokens(b));
+  if (!ta.length || !tb.size) return 0;
+  return ta.filter((w) => tb.has(w)).length / ta.length;
+}
+const titulo = (s) => { const x = String(s || '').trim().toLowerCase(); return x.charAt(0).toUpperCase() + x.slice(1); };
+const toData = (b) => new Promise((ok, falha) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = () => falha(new Error('Não deu pra ler a foto.')); f.readAsDataURL(b); });
+
+function abrirCupom() {
+  CP = null;
+  painel(`<h2 id="shT">Ler cupom fiscal</h2>
+    <p class="note">Tire uma foto do cupom inteiro, bem de perto e com boa luz. O app lê os itens e os preços, e você confere antes de aplicar na lista.</p>
+    <div class="cpdica"><span aria-hidden="true">🧾</span><div><b>Dica</b><br>Cupom comprido? Dobre ou tire a foto em duas partes, uma de cada vez.</div></div>
+    <p class="msg" id="cpMsg" role="status"></p>
+    <div class="pa"><button type="button" class="btn" id="shX">Cancelar</button><button type="button" class="btn pri" id="cpFoto">Tirar foto do cupom</button></div>`);
+}
+
+async function leFotoCupom(file) {
+  const msg = $('cpMsg'), b = $('cpFoto');
+  if (!msg) return;
+  b.disabled = true; msg.textContent = 'Lendo o cupom… isso leva uns 10 segundos.';
+  try {
+    const img = await reduz(file, 1600);
+    const d = await dados.lerCupom(await toData(img));
+    montaConferencia(d);
+  } catch (e) {
+    msg.textContent = e.message || 'Não deu pra ler o cupom.';
+    b.disabled = false; b.textContent = 'Tentar outra foto';
+  }
+}
+
+function montaConferencia(d) {
+  // liga cada item do cupom ao item da lista mais parecido (cada item da lista uma vez só)
+  const usados = new Set();
+  const pares = [];
+  d.itens.forEach((c, k) => E.itens.forEach((x) => {
+    const s = Math.max(parecido(x.nome, c.nome), parecido(x.nome, c.cupom) * 0.9);
+    if (s >= 0.5) pares.push([s + (x.pego ? 0 : 0.01), k, x.id]);
+  }));
+  pares.sort((a, b) => b[0] - a[0]);
+  const destino = d.itens.map(() => 'novo');
+  pares.forEach(([, k, id]) => { if (destino[k] === 'novo' && !usados.has(id)) { destino[k] = id; usados.add(id); } });
+  CP = { ...d, destino };
+  desenhaConferencia();
+}
+
+function desenhaConferencia() {
+  const d = CP, soma = d.itens.reduce((s, i) => s + i.valor, 0);
+  const ops = (k) => `<option value="novo"${CP.destino[k] === 'novo' ? ' selected' : ''}>＋ Novo item na lista</option><option value="fora"${CP.destino[k] === 'fora' ? ' selected' : ''}>Não usar</option>` +
+    E.itens.map((x) => `<option value="${esc(x.id)}"${CP.destino[k] === x.id ? ' selected' : ''}>${esc(icone(x) + ' ' + x.nome)}</option>`).join('');
+  const ligados = CP.destino.filter((v) => v !== 'novo' && v !== 'fora').length, novos = CP.destino.filter((v) => v === 'novo').length;
+  painel(`<h2 id="shT">Conferir o cupom</h2>
+    <p class="note">${esc([d.loja, d.data].filter(Boolean).join(' · ') || 'Cupom lido')}</p>
+    <div class="tag" style="margin:8px 0 4px"><small>Total do cupom</small><b>${fmt(d.total || soma)}</b></div>
+    ${d.desconto ? `<p class="note">Desconto no cupom: ${fmt(d.desconto)}</p>` : ''}
+    ${d.total && Math.abs(d.total - soma) > 0.05 && Math.abs(d.total - (soma - (d.desconto || 0))) > 0.05 ? `<p class="note alto">A soma dos itens lidos (${fmt(soma)}) é diferente do total. Confira se faltou algum item.</p>` : ''}
+    <p class="note" style="margin:10px 0 8px">${ligados} ${ligados === 1 ? 'item encontrado' : 'itens encontrados'} na sua lista · ${novos} ${novos === 1 ? 'novo' : 'novos'}. Troque onde estiver errado.</p>
+    <div class="cpl">${d.itens.map((c, k) => `<div class="cpi${CP.destino[k] === 'fora' ? ' fora' : ''}">
+      <div class="cph"><span class="th emo" aria-hidden="true">${icone({ nome: c.nome, categoria: adivinha(c.nome) })}</span>
+        <span class="cpn"><b>${esc(c.nome)}</b><small>${esc(c.cupom)} · ${esc(String(c.qtd).replace('.', ','))} ${esc(c.un)}</small></span>
+        <b class="n">${fmt(c.valor)}</b></div>
+      <label class="cps"><span>Na lista:</span><select data-cp="${k}" aria-label="Onde pôr ${esc(c.nome)}">${ops(k)}</select></label>
+    </div>`).join('')}</div>
+    <div class="pa"><button type="button" class="btn" id="shX">Cancelar</button><button type="button" class="btn pri" id="cpOk">Aplicar na lista</button></div>`);
+}
+
+async function aplicaCupom() {
+  const l = listaAtual();
+  if (!l || !CP) return;
+  $('cpOk').disabled = true;
+  const agora = new Date().toISOString();
+  let atual = 0, novos = 0;
+  for (let k = 0; k < CP.itens.length; k++) {
+    const c = CP.itens[k], dst = CP.destino[k];
+    if (dst === 'fora') continue;
+    const peso = UN_PESO.includes(c.un) || Math.abs(c.qtd - Math.round(c.qtd)) > 0.001;
+    const qtd = peso ? 1 : Math.max(1, Math.round(c.qtd));
+    const preco = Math.round((peso ? c.valor : (c.unit || c.valor / qtd)) * 100) / 100;
+    const pegou = { pego: true, pego_em: agora, pego_por_nome: E.user.nome };
+    if (dst === 'novo') {
+      const nome = titulo(c.nome), cat = adivinha(nome);
+      const f = E.freq.find((y) => norm(y.nome) === norm(nome));
+      const r = await tenta(() => dados.criarItem({ lista_id: l.id, nome, marca: c.marca || '', categoria: cat, qtd, preco, foto_url: f ? f.foto_url : '', frequente_id: f ? f.id : null, ordem: 0, ...pegou }));
+      if (r) { const x = nItem(r); E.itens.push(x); novos++; }
+    } else {
+      const x = E.itens.find((y) => y.id === dst);
+      if (!x) continue;
+      const r = await tenta(() => dados.alterarItem(x.id, { preco, qtd, ...pegou }));
+      if (r) { Object.assign(x, nItem(r)); atualizaPrecoFreq(x, preco); atual++; }
+    }
+  }
+  fecha(); render();
+  toast(`Cupom aplicado: ${atual} ${atual === 1 ? 'item atualizado' : 'itens atualizados'}${novos ? `, ${novos} ${novos === 1 ? 'novo' : 'novos'}` : ''}. Agora é só Finalizar compra.`);
+}
+
 // ----- administração -----
 const dataBR = (d) => (d ? new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
 const quando = (d) => {
@@ -991,6 +1092,7 @@ $('bListas').onclick = abrirListas;
 $('bShare').onclick = abrirShare;
 $('bConta').onclick = abrirConta;
 $('bFim').onclick = abrirFinalizar;
+$('bCupom').onclick = abrirCupom;
 $('bDiv').onclick = () => {
   if (!E.itens.some((x) => x.preco)) { toast('Ponha o preço dos itens pra dividir, ou digite o total no próximo passo.'); }
   abrirDivisao('lista');
@@ -1030,6 +1132,7 @@ $('file').addEventListener('change', (e) => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!f) return;
+  if (alvoFoto === 'cupom') { leFotoCupom(f); return; }
   if (alvoFoto === 'novo') {
     abrirItem({ nome: '', marca: '', categoria: 'Outros', qtd: 1, qtd_padrao: 1, preco: 0, foto_url: '' },
       { novo: true, tipo: E.view === 'frequentes' ? 'freq' : 'item', deFoto: true });
@@ -1199,6 +1302,8 @@ pn.addEventListener('click', async (e) => {
     }
     case 'fOk': finalizar(); break;
     case 'pgOk': salvarPagamento(false); break;
+    case 'cpFoto': alvoFoto = 'cupom'; $('file').click(); break;
+    case 'cpOk': aplicaCupom(); break;
     case 'dvEnvia': enviarTexto(textoDivisao(), 'Divisão copiada. É só colar no WhatsApp.'); break;
     case 'pgTira': salvarPagamento(true); break;
     case 'pgApagaCartao': {
@@ -1301,6 +1406,7 @@ pn.addEventListener('input', (e) => {
   if (e.target.id === 'eN' && editando && !editando.catManual) $('eC').value = adivinha(e.target.value);
 });
 pn.addEventListener('change', (e) => {
+  if (CP && e.target.dataset.cp !== undefined) { CP.destino[+e.target.dataset.cp] = e.target.value; desenhaConferencia(); return; }
   if (DV && e.target.dataset.pi !== undefined) { desenhaItensDv(); guardaNomes(); }
   if (e.target.id === 'eC' && editando) editando.catManual = true;
   if (e.target.id === 'pgSalvar') $('pgMensalL').classList.toggle('hide', !e.target.checked);

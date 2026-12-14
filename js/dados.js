@@ -148,6 +148,20 @@ async function nuvem() {
     async adminBloquear(id, bloquear) { ok(await sb.rpc('admin_bloquear', { p_user: id, p_bloquear: bloquear })); },
     async adminApagar(id) { ok(await sb.rpc('admin_apagar', { p_user: id })); },
 
+    // Lê a foto de um cupom fiscal (a IA roda no servidor, em /api/cupom)
+    async lerCupom(dataUrl) {
+      const { data } = await sb.auth.getSession();
+      const token = data.session && data.session.access_token;
+      if (!token) throw new Error('Entre na sua conta pra ler cupons.');
+      let r;
+      try {
+        r = await fetch('/api/cupom', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ imagem: dataUrl }) });
+      } catch (e) { throw new Error('Sem internet no momento.'); }
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.erro || 'Não deu pra ler o cupom agora.');
+      return d;
+    },
+
     async enviarFoto(blob) {
       const caminho = user.id + '/' + crypto.randomUUID() + '.jpg';
       ok(await sb.storage.from('fotos').upload(caminho, blob, { contentType: 'image/jpeg', upsert: false }));
@@ -266,6 +280,8 @@ function demo() {
     },
     async compras() { return copia(D.compras); },
     async apagarCompra(id) { D.compras = D.compras.filter((x) => x.id !== id); grava(); },
+
+    async lerCupom() { throw new Error('A leitura de cupom funciona no site oficial, com a sua conta.'); },
 
     async enviarFoto(blob) {
       return await new Promise((ok, falha) => {
